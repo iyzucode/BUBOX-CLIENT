@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,6 +17,7 @@ import {
   formatLongDate,
   formatLongDateTime,
 } from '@/features/order/orderStatus';
+import { saveOrderReceipt } from '@/features/order/orderReceipt';
 import { useOrderDetail } from '@/features/order/useOrders';
 import { openExternal, outletMapsUrl } from '@/features/outlet/outletUtils';
 import { useCustomerLayout } from '@/hooks/use-customer-layout';
@@ -216,10 +217,11 @@ export default function OrderDetailScreen() {
   const token = useAuthStore((s) => s.token);
   const { data: order, isPending, isError, refetch } = useOrderDetail(id);
   const [mode, setMode] = useState<GroupMode>('day');
+  const [isSaving, setIsSaving] = useState(false);
 
   const sectionBg = isDark ? '#18181B' : '#FFFFFF';
   const iconCircleBg = isDark ? '#27272A' : '#FDEEEA';
-  const segmentActiveBg = isDark ? '#3F3F46' : Brand.navy;
+  const segmentActiveBg = Brand.orange;
   const footerBtnBg = Brand.orange;
   const section = [styles.section, { backgroundColor: sectionBg, borderBottomColor: theme.border }];
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/orders'));
@@ -275,7 +277,7 @@ export default function OrderDetailScreen() {
                 {order.orderNumber}
               </ThemedText>
             </View>
-            <StatusBadge kind="order" status={order.statusCode} />
+            <StatusBadge kind="order" status={order.statusCode} showIcon={false} />
           </View>
         </View>
 
@@ -381,8 +383,10 @@ export default function OrderDetailScreen() {
             </View>
           </View>
 
-          {groups.map((group) => (
-            <View key={group.key} style={styles.group}>
+          {groups.map((group, index) => (
+            <View
+              key={group.key}
+              style={[styles.group, index > 0 && [styles.groupDivider, { borderTopColor: theme.border }]]}>
               <ThemedText style={[styles.groupTitle, { color: theme.text }]}>{group.title}</ThemedText>
               {group.rows.map((row) => (
                 <View key={row.key} style={styles.payLine}>
@@ -455,14 +459,30 @@ export default function OrderDetailScreen() {
   };
 
   const awaitingPayment = order?.statusCode === 'AWAITING_PAYMENT';
+  // Simpan bukti hanya untuk pesanan yang sudah dibayar; selain itu (gagal bayar, kedaluwarsa, batal sebelum bayar) tanpa footer
+  const isPaid = !!order?.paidAt;
+
+  const handleSaveReceipt = async () => {
+    if (!order || isSaving) return;
+    setIsSaving(true);
+    try {
+      await saveOrderReceipt(order);
+    } catch (error) {
+      const message = (error as Error)?.message || 'Gagal menyimpan bukti.';
+      if (Platform.OS === 'web') window.alert(message);
+      else Alert.alert('Simpan bukti pembayaran', message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <ScreenHeaderBar title="Rangkuman Transaksi" onBack={goBack} maxWidth={contentWidth} />
       <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: contentWidth, backgroundColor: order ? sectionBg : undefined }]}>{renderBody()}</ScrollView>
 
-      {order ? (
-        <View style={[styles.footer, { backgroundColor: sectionBg, borderTopColor: theme.border, paddingBottom: 16 + insets.bottom }]}>
+      {order && (awaitingPayment || isPaid) ? (
+        <View style={[styles.footer, { backgroundColor: sectionBg, borderTopColor: theme.border, paddingBottom: 8 + insets.bottom }]}>
           <View style={[styles.footerInner, { maxWidth: contentWidth }]}>
             {awaitingPayment ? (
               <Pressable
@@ -477,14 +497,24 @@ export default function OrderDetailScreen() {
                 <ThemedText style={styles.footerBtnText}>Bayar Sekarang</ThemedText>
               </Pressable>
             ) : (
-              // Invoice belum tersedia: tombol tampil tapi nonaktif
-              <View
-                style={[styles.footerBtn, styles.disabled, { backgroundColor: footerBtnBg }]}
+              // Bukti pembayaran (JPG) untuk pesanan yang sudah dibayar
+              <Pressable
+                onPress={handleSaveReceipt}
+                disabled={isSaving}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: true }}
+                accessibilityState={{ disabled: isSaving, busy: isSaving }}
+                style={({ pressed }) => [
+                  styles.footerBtn,
+                  styles.clickable,
+                  { backgroundColor: footerBtnBg, opacity: isSaving ? 0.7 : pressed ? 0.85 : 1 },
+                ]}
               >
-                <ThemedText style={styles.footerBtnText}>Download Invoice</ThemedText>
-              </View>
+                {isSaving ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <ThemedText style={styles.footerBtnText}>Simpan bukti pembayaran</ThemedText>
+                )}
+              </Pressable>
             )}
           </View>
         </View>
@@ -540,6 +570,7 @@ const styles = StyleSheet.create({
   segmentBtn: { paddingHorizontal: 12, paddingVertical: 5 },
   segmentText: { fontSize: 12, fontWeight: '600' },
   group: { gap: 8, marginTop: 4 },
+  groupDivider: { borderTopWidth: 1, paddingTop: 12, marginTop: 6 },
   groupTitle: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
   payList: { gap: 8 },
   payLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
@@ -561,10 +592,9 @@ const styles = StyleSheet.create({
   entryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   entryDates: { marginTop: 4, gap: 2 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
-  footer: { width: '100%', borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 20 },
+  footer: { width: '100%', borderTopWidth: 1, paddingTop: 8, paddingHorizontal: 20 },
   footerInner: { width: '100%', alignSelf: 'center' },
-  footerBtn: { width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  footerBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  disabled: { opacity: 0.45 },
+  footerBtn: { width: '100%', height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  footerBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   clickable: Platform.select({ web: { cursor: 'pointer' } as object, default: {} }) as object,
 });

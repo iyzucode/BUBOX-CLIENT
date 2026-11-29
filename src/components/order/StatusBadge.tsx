@@ -6,9 +6,14 @@ import { useThemeContext } from '@/context/ThemeContext';
 import { DAY_STATUS_META, ORDER_STATUS_META, toneColors } from '@/features/order/orderStatus';
 import { OrderDayStatusCode, OrderStatusCode } from '@/types/order';
 
-type StatusBadgeProps =
-  | { kind: 'order'; status: OrderStatusCode; size?: 'sm' | 'md' }
-  | { kind: 'day'; status: OrderDayStatusCode; size?: 'sm' | 'md' };
+type StatusBadgeProps = (
+  | { kind: 'order'; status: OrderStatusCode }
+  | { kind: 'day'; status: OrderDayStatusCode }
+) & {
+  size?: 'sm' | 'md';
+  /** Tampilkan emoji di depan label (default true). */
+  showIcon?: boolean;
+};
 
 export const StatusBadge: React.FC<StatusBadgeProps> = (props) => {
   const { isDark } = useThemeContext();
@@ -19,7 +24,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = (props) => {
   return (
     <View style={[styles.badge, small && styles.badgeSm, { backgroundColor: colors.bg }]}>
       <ThemedText style={[styles.text, small && styles.textSm, { color: colors.text }]}>
-        {meta ? `${meta.icon} ${meta.label}` : props.status}
+        {meta ? (props.showIcon === false ? meta.label : `${meta.icon} ${meta.label}`) : props.status}
       </ThemedText>
     </View>
   );
