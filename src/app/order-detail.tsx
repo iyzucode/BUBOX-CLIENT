@@ -220,7 +220,7 @@ export default function OrderDetailScreen() {
   const sectionBg = isDark ? '#18181B' : '#FFFFFF';
   const iconCircleBg = isDark ? '#27272A' : '#FDEEEA';
   const segmentActiveBg = isDark ? '#3F3F46' : Brand.navy;
-  const footerBtnBg = isDark ? '#2A2A2E' : Brand.navy;
+  const footerBtnBg = Brand.orange;
   const section = [styles.section, { backgroundColor: sectionBg, borderBottomColor: theme.border }];
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/orders'));
 
