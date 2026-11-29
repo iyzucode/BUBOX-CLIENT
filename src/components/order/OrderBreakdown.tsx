@@ -15,7 +15,7 @@ const FALLBACK_IMAGE = require('@/assets/images/baby-puree-fallback.jpg');
 
 type GroupMode = 'day' | 'category';
 
-interface MenuRow {
+export interface MenuRow {
   key: string;
   menuName: string;
   imageUrl: string | null;
@@ -23,7 +23,7 @@ interface MenuRow {
   total: number;
 }
 
-interface RowGroup {
+export interface RowGroup {
   key: string;
   title: string;
   rows: MenuRow[];
@@ -34,7 +34,7 @@ interface RowGroup {
 }
 
 /** Per hari: urutan hari, tiap item apa adanya. */
-function groupByDay(order: OrderDetail): RowGroup[] {
+export function groupByDay(order: OrderDetail, money: (value: number) => string = formatRupiah): RowGroup[] {
   return order.days.map((day) => ({
     key: day.id,
     title: formatLongDate(day.deliveryDate),
@@ -47,15 +47,19 @@ function groupByDay(order: OrderDetail): RowGroup[] {
       key: item.id,
       menuName: item.menuName,
       imageUrl: item.imageUrl,
-      subtitle: `${item.qty} × ${formatRupiah(item.unitPrice)}`,
+      subtitle: `${item.qty} × ${money(item.unitPrice)}`,
       total: item.lineTotal,
     })),
   }));
 }
 
-/** Per kategori: menu yang sama di beberapa hari digabung (porsi & total dijumlah). */
-function groupByCategory(order: OrderDetail): RowGroup[] {
-  const categories = new Map<string, { title: string; menus: Map<string, MenuRow & { qty: number }> }>();
+/**
+ * Per kategori: menu yang sama di beberapa hari digabung (porsi & total dijumlah).
+ * Dengan `money`, keterangan baris berupa "2 × 10.000" (dipisah per harga satuan agar tetap akurat
+ * bila harga menu berubah di antara hari); tanpa `money`, keterangan berupa "2 porsi".
+ */
+export function groupByCategory(order: OrderDetail, money?: (value: number) => string): RowGroup[] {
+  const categories = new Map<string, { title: string; menus: Map<string, MenuRow & { qty: number; unitPrice: number }> }>();
 
   for (const day of order.days) {
     for (const item of day.items) {
@@ -66,18 +70,20 @@ function groupByCategory(order: OrderDetail): RowGroup[] {
         categories.set(categoryKey, category);
       }
 
-      const menu = category.menus.get(item.menuId);
+      const menuKey = money ? `${item.menuId}|${item.unitPrice}` : item.menuId;
+      const menu = category.menus.get(menuKey);
       if (menu) {
         menu.qty += item.qty;
         menu.total += item.lineTotal;
       } else {
-        category.menus.set(item.menuId, {
-          key: item.menuId,
+        category.menus.set(menuKey, {
+          key: menuKey,
           menuName: item.menuName,
           imageUrl: item.imageUrl,
           subtitle: '',
           total: item.lineTotal,
           qty: item.qty,
+          unitPrice: item.unitPrice,
         });
       }
     }
@@ -89,8 +95,11 @@ function groupByCategory(order: OrderDetail): RowGroup[] {
       key,
       title: category.title,
       rows: [...category.menus.values()]
-        .sort((a, b) => a.menuName.localeCompare(b.menuName, 'id'))
-        .map(({ qty, ...row }) => ({ ...row, subtitle: `${qty} porsi` })),
+        .sort((a, b) => a.menuName.localeCompare(b.menuName, 'id') || a.unitPrice - b.unitPrice)
+        .map(({ qty, unitPrice, ...row }) => ({
+          ...row,
+          subtitle: money ? `${qty} × ${money(unitPrice)}` : `${qty} porsi`,
+        })),
     }));
 }
 

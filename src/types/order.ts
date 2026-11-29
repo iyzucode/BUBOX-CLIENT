@@ -218,6 +218,8 @@ export interface OrderDetail {
   taxPercent: number;
   /** Keterangan ongkir, mis. "10 hari × Rp 1.500" (null bila gratis / nominal tetap). */
   deliveryFeeNote?: string | null;
+  /** Pesan Antar: nama zona pengantaran (null bila Ambil Sendiri / alamat belum masuk zona). */
+  zoneName?: string | null;
 }
 
 export interface DailyOrderDay {

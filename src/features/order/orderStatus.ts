@@ -126,3 +126,12 @@ export function formatDateTime(iso: string | null): string {
   const mm = String(date.getMinutes()).padStart(2, '0');
   return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}, ${hh}.${mm}`;
 }
+
+/** ISO UTC → "30 November 2026, 15:34" (waktu lokal perangkat) */
+export function formatLongDateTime(iso: string | null): string {
+  if (!iso) return '-';
+  const date = new Date(iso);
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${date.getDate()} ${LONG_MONTHS[date.getMonth()]} ${date.getFullYear()}, ${hh}:${mm}`;
+}

@@ -1,25 +1,30 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { OrderBreakdown } from '@/components/order/OrderBreakdown';
+import { groupByCategory, groupByDay } from '@/components/order/OrderBreakdown';
 import { StatusBadge } from '@/components/order/StatusBadge';
 import { ScreenHeaderBar } from '@/components/ui/ScreenHeaderBar';
 import { Brand } from '@/constants/theme';
 import { useThemeContext } from '@/context/ThemeContext';
+import { formatPercent, serviceFeeLabel } from '@/features/order/orderCharges';
 import {
   DAY_STATUS_META,
   ORDER_STATUS_META,
   formatDateTime,
   formatLongDate,
-  formatRupiah,
+  formatLongDateTime,
 } from '@/features/order/orderStatus';
 import { useOrderDetail } from '@/features/order/useOrders';
-import { openExternal, outletMapsUrl, whatsappUrl } from '@/features/outlet/outletUtils';
+import { openExternal, outletMapsUrl } from '@/features/outlet/outletUtils';
 import { useCustomerLayout } from '@/hooks/use-customer-layout';
 import { useAuthStore } from '@/store/useAuthStore';
 import { OrderDayStatusCode, OrderDetail, OrderStatusCode } from '@/types/order';
+
+/** Nominal tanpa "Rp" (gaya Rangkuman Transaksi): 139567 → "139.567". */
+const formatAmount = (value: number) => Math.round(value).toLocaleString('id-ID');
 
 const statusLabel = (scope: 'ORDER' | 'DAY', code: string) =>
   scope === 'ORDER'
@@ -138,37 +143,107 @@ const HistoryEntry: React.FC<{ entry: TimelineEntry; isLatest: boolean; isLast: 
   );
 };
 
-/** Rincian Pesanan: ringkasan, pengiriman, menu per hari/kategori, dan riwayat status. */
+/** Ikon metode pemesanan di lingkaran: skuter (Pesan Antar) atau toko (Ambil Sendiri). */
+const FulfillmentIcon: React.FC<{ type: OrderDetail['fulfillmentType']; color: string }> = ({ type, color }) => {
+  if (Platform.OS !== 'web') {
+    return <ThemedText style={styles.fulfillmentEmoji}>{type === 'DELIVERY' ? '🛵' : '🏪'}</ThemedText>;
+  }
+  return type === 'DELIVERY' ? (
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.4"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="6.5" y="4.5" width="5" height="4" rx="0.6" />
+      <path d="M5.5 8.5h7v3h-7z" />
+      <path d="M15 5.5h1.8l2.7 9" />
+      <path d="M4 14.5h11.5l1.5-2.5" />
+      <circle cx="6.5" cy="17" r="2" />
+      <circle cx="18" cy="17" r="2" />
+      <path d="M8.5 17h7.5" />
+      <path d="M1.5 9.5h2.5M1 12h2" />
+    </svg>
+  ) : (
+    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.4"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3.5 9.5 5 4.5h14l1.5 5" />
+      <path d="M3.5 9.5a2.2 2.2 0 0 0 4.25.8 2.2 2.2 0 0 0 4.25 0 2.2 2.2 0 0 0 4.25 0 2.2 2.2 0 0 0 4.25-.8" />
+      <path d="M5 12v7.5h14V12" />
+      <path d="M10 19.5v-4h4v4" />
+    </svg>
+  );
+};
+
+/** Penanda lokasi: cincin oranye dengan titik di tengah. */
+const LocationMarker: React.FC = () => (
+  <View style={styles.markerRing}>
+    <View style={styles.markerDot} />
+  </View>
+);
+
+type GroupMode = 'day' | 'category';
+
+const MODES: { value: GroupMode; label: string }[] = [
+  { value: 'day', label: 'Hari' },
+  { value: 'category', label: 'Kategori' },
+];
+
+/** Baris "label ...... nilai" di Detail pembayaran, dengan keterangan opsional di bawah label. */
+const PayLine: React.FC<{ label: string; value: string; note?: string | null; valueColor?: string }> = ({
+  label,
+  value,
+  note,
+  valueColor,
+}) => {
+  const { theme } = useThemeContext();
+  return (
+    <View style={styles.payLine}>
+      <View style={styles.flexShrink}>
+        <ThemedText style={[styles.payText, { color: theme.text }]}>{label}</ThemedText>
+        {note ? <ThemedText style={[styles.subNote, { color: theme.textSecondary }]}>{note}</ThemedText> : null}
+      </View>
+      <ThemedText style={[styles.payText, styles.amount, { color: valueColor ?? theme.text }]}>{value}</ThemedText>
+    </View>
+  );
+};
+
+/** Rangkuman Transaksi: info pesanan, pengantaran, pembelian per hari/kategori, pembayaran & riwayat status. */
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { theme, isDark } = useThemeContext();
   const { width } = useCustomerLayout();
   const isDesktop = width > 768;
   const contentWidth = isDesktop ? 600 : '100%';
   const token = useAuthStore((s) => s.token);
   const { data: order, isPending, isError, refetch } = useOrderDetail(id);
+  const [mode, setMode] = useState<GroupMode>('day');
 
-  const cardBg = isDark ? '#18181B' : '#FFFFFF';
-  const card = [styles.card, { backgroundColor: cardBg, borderColor: theme.border }];
+  const sectionBg = isDark ? '#18181B' : '#FFFFFF';
+  const iconCircleBg = isDark ? '#27272A' : '#FDEEEA';
+  const segmentActiveBg = isDark ? '#3F3F46' : Brand.navy;
+  const footerBtnBg = isDark ? '#2A2A2E' : Brand.navy;
+  const section = [styles.section, { backgroundColor: sectionBg, borderBottomColor: theme.border }];
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/orders'));
+
+  const groups = useMemo(
+    () => (order ? (mode === 'day' ? groupByDay(order, formatAmount) : groupByCategory(order, formatAmount)) : []),
+    [order, mode]
+  );
+
+  const renderMessage = (message: string, actionLabel: string, onPress: () => void) => (
+    <View style={[styles.messageCard, { backgroundColor: sectionBg, borderColor: theme.border }]}>
+      <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{message}</ThemedText>
+      <Pressable onPress={onPress} style={[styles.messageBtn, styles.clickable, { backgroundColor: footerBtnBg }]}>
+        <ThemedText style={styles.footerBtnText}>{actionLabel}</ThemedText>
+      </Pressable>
+    </View>
+  );
 
   const renderBody = () => {
     // Web output "static": render server belum punya token. Server & render awal client sama-sama
     // menampilkan spinner, jadi tidak berkedip "Pesanan tidak ditemukan" sebelum data dimuat.
     const isServer = typeof window === 'undefined';
     if (!isServer && !token) {
-      return (
-        <View style={[card, styles.centerCard]}>
-          <ThemedText style={[styles.small, { color: theme.textSecondary }]}>Masuk untuk melihat pesanan</ThemedText>
-          <Pressable
-            onPress={() => router.push('/login')}
-            style={[styles.actionBtn, styles.clickable, { backgroundColor: isDark ? '#2A2A2E' : Brand.navy }]}
-          >
-            <ThemedText style={styles.actionBtnText}>Masuk</ThemedText>
-          </Pressable>
-        </View>
-      );
+      return renderMessage('Masuk untuk melihat pesanan', 'Masuk', () => router.push('/login'));
     }
 
     if (isPending && id) {
@@ -180,177 +255,316 @@ export default function OrderDetailScreen() {
     }
 
     if (isError || !order) {
-      return (
-        <View style={[card, styles.centerCard]}>
-          <ThemedText style={[styles.small, { color: theme.textSecondary }]}>Pesanan tidak ditemukan</ThemedText>
-          <Pressable
-            onPress={() => refetch()}
-            style={[styles.actionBtn, styles.clickable, { backgroundColor: isDark ? '#2A2A2E' : Brand.navy }]}
-          >
-            <ThemedText style={styles.actionBtnText}>Coba Lagi</ThemedText>
-          </Pressable>
-        </View>
-      );
+      return renderMessage('Pesanan tidak ditemukan', 'Coba Lagi', () => refetch());
     }
 
     const timeline = buildTimeline(order);
+    const isDelivery = order.fulfillmentType === 'DELIVERY';
+    const placeName = isDelivery ? order.zoneName : order.outlet?.name;
 
     return (
       <>
-        <View style={[styles.orderNumberCard, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={[styles.orderNumber, { color: theme.text }]} selectable>
-            {order.orderNumber}
-          </ThemedText>
+        {/* Waktu pesan, nomor pesanan & status */}
+        <View style={section}>
+          <View style={styles.rowBetween}>
+            <View style={styles.flexShrink}>
+              <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
+                {formatLongDateTime(order.createdAt)}
+              </ThemedText>
+              <ThemedText style={[styles.orderNumber, { color: theme.text }]} selectable>
+                {order.orderNumber}
+              </ThemedText>
+            </View>
+            <StatusBadge kind="order" status={order.statusCode} />
+          </View>
         </View>
 
-        {/* Ringkasan */}
-        <View style={card}>
-          <View style={styles.rowBetween}>
-            <StatusBadge kind="order" status={order.statusCode} />
-            <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
-              {formatDateTime(order.createdAt)}
+        {/* Metode pemesanan & zona / outlet */}
+        <View style={[section, styles.fulfillmentRow]}>
+          <View style={[styles.iconCircle, { backgroundColor: iconCircleBg }]}>
+            <FulfillmentIcon type={order.fulfillmentType} color={isDark ? '#F4F4F5' : Brand.navy} />
+          </View>
+          <View style={styles.flexShrink}>
+            <ThemedText style={[styles.overline, { color: theme.textSecondary }]}>
+              {isDelivery ? 'PESAN ANTAR' : 'AMBIL SENDIRI'}
+            </ThemedText>
+            <ThemedText style={[styles.placeName, { color: theme.text }]} numberOfLines={2}>
+              {placeName ? (isDelivery ? `ZONA ${placeName.toUpperCase()}` : placeName) : '-'}
             </ThemedText>
           </View>
-          <ThemedText style={[styles.amount, { color: theme.text }]}>{formatRupiah(order.grandTotal)}</ThemedText>
-          {order.cancelReason ? (
-            <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
-              Alasan: {order.cancelReason}
-            </ThemedText>
-          ) : null}
-          {order.statusCode === 'AWAITING_PAYMENT' ? (
-            <Pressable
-              onPress={() => router.push({ pathname: '/payment', params: { id: order.id, from: 'orders' } })}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.actionBtn,
-                styles.clickable,
-                { backgroundColor: isDark ? '#2A2A2E' : Brand.navy, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <ThemedText style={styles.actionBtnText}>Bayar Sekarang</ThemedText>
-            </Pressable>
-          ) : null}
         </View>
 
-        {/* Pengiriman / pengambilan */}
-        <View style={card}>
-          <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>
-            {order.fulfillmentType === 'DELIVERY' ? 'Pesan Antar' : 'Ambil Sendiri'}
+        {/* Judul Detail Pesanan */}
+        <View style={[section, styles.headingSection]}>
+          <ThemedText style={[styles.heading, { color: theme.text }]}>Detail Pesanan</ThemedText>
+        </View>
+
+        {/* Detail pengantaran / pengambilan */}
+        <View style={section}>
+          <ThemedText style={[styles.subheading, { color: theme.textSecondary }]}>
+            {isDelivery ? 'Detail pengantaran' : 'Detail pengambilan'}
           </ThemedText>
-          {order.address ? (
-            <>
-              <ThemedText style={[styles.body, { color: theme.text }]}>
-                {order.address.recipientName} · {order.address.phoneNumber}
+          <View style={styles.addressRow}>
+            <LocationMarker />
+            <View style={styles.flex1}>
+              <ThemedText style={[styles.tiny, { color: theme.textSecondary }]}>
+                {isDelivery ? 'Alamat pengantaran' : 'Alamat outlet'}
               </ThemedText>
-              <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
-                {order.address.fullAddress}, {order.address.subdistrict}, {order.address.city}
-              </ThemedText>
-            </>
-          ) : null}
-          {order.outlet ? (
-            <>
-              <ThemedText style={[styles.body, { color: theme.text }]}>{order.outlet.name}</ThemedText>
-              <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
-                {order.outlet.fullAddress}, {order.outlet.wilayahPath}
-              </ThemedText>
-              {order.outlet.pickupHours ? (
-                <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
-                  Jam ambil: {order.outlet.pickupHours}
-                </ThemedText>
+              {order.address ? (
+                <>
+                  <ThemedText style={[styles.body, { color: theme.text }]}>
+                    {order.address.fullAddress}, {order.address.subdistrict}, {order.address.city}
+                  </ThemedText>
+                  <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
+                    {order.address.recipientName} · {order.address.phoneNumber}
+                  </ThemedText>
+                </>
               ) : null}
-              <View style={styles.outletLinks}>
-                {outletMapsUrl(order.outlet) ? (
-                  <Pressable onPress={() => openExternal(outletMapsUrl(order.outlet!))} accessibilityRole="link" style={styles.clickable}>
-                    <ThemedText style={[styles.small, styles.outletLink]}>Lihat di peta</ThemedText>
-                  </Pressable>
-                ) : null}
-                {order.outlet.whatsappNumber ? (
-                  <Pressable onPress={() => openExternal(whatsappUrl(order.outlet!.whatsappNumber))} accessibilityRole="link" style={styles.clickable}>
-                    <ThemedText style={[styles.small, styles.outletLink]}>WhatsApp outlet</ThemedText>
-                  </Pressable>
-                ) : null}
-              </View>
-            </>
-          ) : null}
+              {order.outlet ? (
+                <>
+                  <ThemedText style={[styles.body, { color: theme.text }]}>
+                    {order.outlet.fullAddress}, {order.outlet.wilayahPath}
+                  </ThemedText>
+                  {order.outlet.pickupHours ? (
+                    <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
+                      Jam ambil: {order.outlet.pickupHours}
+                    </ThemedText>
+                  ) : null}
+                  {order.outlet.whatsappNumber ? (
+                    <ThemedText style={[styles.small, { color: theme.textSecondary }]} selectable>
+                      {order.outlet.whatsappNumber}
+                    </ThemedText>
+                  ) : null}
+                  {outletMapsUrl(order.outlet) ? (
+                    <Pressable onPress={() => openExternal(outletMapsUrl(order.outlet!))} accessibilityRole="link" style={styles.clickable}>
+                      <ThemedText style={[styles.small, styles.outletLink]}>Lihat di peta</ThemedText>
+                    </Pressable>
+                  ) : null}
+                </>
+              ) : null}
+              {!order.address && !order.outlet ? (
+                <ThemedText style={[styles.body, { color: theme.text }]}>-</ThemedText>
+              ) : null}
+            </View>
+          </View>
           {order.notes ? (
             <ThemedText style={[styles.small, { color: theme.textSecondary }]}>Catatan: {order.notes}</ThemedText>
           ) : null}
         </View>
 
-        {/* Menu per hari / kategori + ringkasan biaya */}
-        <OrderBreakdown
-          order={order}
-          defaultOpen
-          showDayStatus
-          paymentMethod={order.paidAt ? `QRIS · Dibayar ${formatDateTime(order.paidAt)}` : 'QRIS'}
-        />
+        {/* Detail pembelian: per hari / per kategori */}
+        <View style={section}>
+          <View style={styles.rowBetween}>
+            <ThemedText style={[styles.subheading, { color: theme.textSecondary }]}>Detail pembelian</ThemedText>
+            <View style={[styles.segment, { borderColor: theme.border }]} accessibilityRole="tablist">
+              {MODES.map((m, index) => {
+                const active = mode === m.value;
+                return (
+                  <Pressable
+                    key={m.value}
+                    onPress={() => setMode(m.value)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.segmentBtn,
+                      styles.clickable,
+                      index > 0 && { borderLeftWidth: 1, borderLeftColor: theme.border },
+                      active && { backgroundColor: segmentActiveBg },
+                    ]}
+                  >
+                    <ThemedText style={[styles.segmentText, { color: active ? '#FFFFFF' : theme.textSecondary }]}>
+                      {m.label}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {groups.map((group) => (
+            <View key={group.key} style={styles.group}>
+              <ThemedText style={[styles.groupTitle, { color: theme.text }]}>{group.title}</ThemedText>
+              {group.rows.map((row) => (
+                <View key={row.key} style={styles.payLine}>
+                  <View style={styles.flexShrink}>
+                    <ThemedText style={[styles.payText, { color: theme.text }]}>{row.menuName}</ThemedText>
+                    <ThemedText style={[styles.subNote, { color: theme.textSecondary }]}>{row.subtitle}</ThemedText>
+                  </View>
+                  <ThemedText style={[styles.payText, styles.amount, { color: theme.text }]}>
+                    {formatAmount(row.total)}
+                  </ThemedText>
+                </View>
+              ))}
+              {group.note ? <ThemedText style={[styles.tiny, { color: theme.danger }]}>{group.note}</ThemedText> : null}
+            </View>
+          ))}
+        </View>
+
+        {/* Detail pembayaran */}
+        <View style={section}>
+          <ThemedText style={[styles.subheading, { color: theme.textSecondary }]}>Detail pembayaran</ThemedText>
+          <View style={styles.payList}>
+            <PayLine label="Sub total" value={formatAmount(order.subtotal)} />
+            {order.discountAmount > 0 ? (
+              <PayLine
+                label={order.voucherCode ? `Diskon (${order.voucherCode})` : 'Diskon'}
+                value={`-${formatAmount(order.discountAmount)}`}
+                valueColor={Brand.orange}
+              />
+            ) : null}
+            <PayLine
+              label={isDelivery ? 'Biaya pengantaran' : 'Biaya ambil sendiri'}
+              note={order.deliveryFeeNote}
+              value={order.deliveryFee > 0 ? formatAmount(order.deliveryFee) : 'Gratis'}
+            />
+            <PayLine label={serviceFeeLabel(order.serviceFeePercent, 'Biaya layanan')} value={formatAmount(order.serviceFee)} />
+            <PayLine label={`Pajak (${formatPercent(order.taxPercent)})`} value={formatAmount(order.taxAmount)} />
+            <PayLine
+              label="Metode pembayaran"
+              note={order.paidAt ? `Dibayar ${formatLongDateTime(order.paidAt)}` : null}
+              value="QRIS"
+            />
+          </View>
+          <View style={[styles.dashed, { borderTopColor: theme.textSecondary }]} />
+          <View style={styles.payLine}>
+            <ThemedText style={[styles.totalText, { color: Brand.orange }]}>Total pembayaran</ThemedText>
+            <ThemedText style={[styles.totalText, styles.amount, { color: Brand.orange }]}>
+              {formatAmount(order.grandTotal)}
+            </ThemedText>
+          </View>
+        </View>
 
         {/* Riwayat status */}
         {timeline.length > 0 ? (
-          <View style={card}>
-            <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>Riwayat Status</ThemedText>
-            {timeline.map((entry, index) => (
-              <HistoryEntry
-                key={entry.key}
-                entry={entry}
-                isLatest={index === 0}
-                isLast={index === timeline.length - 1}
-              />
-            ))}
+          <View style={section}>
+            <ThemedText style={[styles.subheading, { color: theme.textSecondary }]}>Riwayat status</ThemedText>
+            <View style={styles.timeline}>
+              {timeline.map((entry, index) => (
+                <HistoryEntry
+                  key={entry.key}
+                  entry={entry}
+                  isLatest={index === 0}
+                  isLast={index === timeline.length - 1}
+                />
+              ))}
+            </View>
           </View>
         ) : null}
       </>
     );
   };
 
+  const awaitingPayment = order?.statusCode === 'AWAITING_PAYMENT';
+
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
-      <ScreenHeaderBar title="Rincian Pesanan" onBack={goBack} maxWidth={contentWidth} />
-      <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: contentWidth }]}>{renderBody()}</ScrollView>
+      <ScreenHeaderBar title="Rangkuman Transaksi" onBack={goBack} maxWidth={contentWidth} />
+      <ScrollView contentContainerStyle={[styles.scroll, { maxWidth: contentWidth, backgroundColor: order ? sectionBg : undefined }]}>{renderBody()}</ScrollView>
+
+      {order ? (
+        <View style={[styles.footer, { backgroundColor: sectionBg, borderTopColor: theme.border, paddingBottom: 16 + insets.bottom }]}>
+          <View style={[styles.footerInner, { maxWidth: contentWidth }]}>
+            {awaitingPayment ? (
+              <Pressable
+                onPress={() => router.push({ pathname: '/payment', params: { id: order.id, from: 'orders' } })}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.footerBtn,
+                  styles.clickable,
+                  { backgroundColor: footerBtnBg, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <ThemedText style={styles.footerBtnText}>Bayar Sekarang</ThemedText>
+              </Pressable>
+            ) : (
+              // Invoice belum tersedia: tombol tampil tapi nonaktif
+              <View
+                style={[styles.footerBtn, styles.disabled, { backgroundColor: footerBtnBg }]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: true }}
+              >
+                <ThemedText style={styles.footerBtnText}>Download Invoice</ThemedText>
+              </View>
+            )}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { width: '100%', alignSelf: 'center', padding: 16, paddingBottom: 40, gap: 14 },
-  outletLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 2 },
-  outletLink: { color: Brand.orange, fontWeight: '700' },
+  scroll: { width: '100%', alignSelf: 'center', flexGrow: 1 },
   center: { paddingVertical: 60, alignItems: 'center' },
-  card: {
-    width: '100%',
+  messageCard: {
+    margin: 16,
     borderRadius: 18,
     borderWidth: 1,
+    alignItems: 'center',
+    gap: 12,
     paddingHorizontal: 18,
-    paddingVertical: 16,
-    gap: 8,
+    paddingVertical: 24,
   },
-  centerCard: { alignItems: 'center', gap: 12, paddingVertical: 24 },
-  orderNumberCard: { borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  orderNumber: { fontSize: 15, fontWeight: '600', letterSpacing: 0.5 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  sectionTitle: { fontSize: 14, fontWeight: '700' },
-  amount: { fontSize: 28, lineHeight: 36, fontWeight: '800' },
-  body: { fontSize: 14 },
-  small: { fontSize: 13 },
-  tiny: { fontSize: 11 },
-  flex1: { flex: 1 },
-  timelineRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
-  rail: { width: 10, alignItems: 'center' },
-  // Garis menembus jarak antar-baris (gap kartu 8) sampai 3px sebelum titik berikutnya (marginTop 5).
-  railLine: { flex: 1, width: 2, borderRadius: 1, marginTop: 3, marginBottom: -10 },
-  entryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  entryDates: { marginTop: 4, gap: 2 },
-  flexShrink: { flexShrink: 1 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
-  actionBtn: {
+  messageBtn: { width: '100%', height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  section: {
     width: '100%',
-    height: 46,
-    marginTop: 4,
-    borderRadius: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  orderNumber: { fontSize: 18, lineHeight: 26, fontWeight: '500', letterSpacing: 0.3, marginTop: 2 },
+  fulfillmentRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  iconCircle: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
+  fulfillmentEmoji: { fontSize: 32, lineHeight: 38 },
+  overline: { fontSize: 11, fontWeight: '500', letterSpacing: 0.4 },
+  placeName: { fontSize: 20, lineHeight: 26, fontWeight: '500', marginTop: 2 },
+  headingSection: { paddingVertical: 14 },
+  heading: { fontSize: 16, fontWeight: '700' },
+  subheading: { fontSize: 13, fontWeight: '600' },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  markerRing: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: Brand.orange,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  markerDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: Brand.orange },
+  outletLink: { color: Brand.orange, fontWeight: '700', marginTop: 2 },
+  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, overflow: 'hidden' },
+  segmentBtn: { paddingHorizontal: 12, paddingVertical: 5 },
+  segmentText: { fontSize: 12, fontWeight: '600' },
+  group: { gap: 8, marginTop: 4 },
+  groupTitle: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  payList: { gap: 8 },
+  payLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  payText: { fontSize: 13, lineHeight: 18 },
+  subNote: { fontSize: 12, lineHeight: 16, paddingLeft: 8 },
+  amount: { fontVariant: ['tabular-nums'], textAlign: 'right' },
+  dashed: { borderTopWidth: 1, borderStyle: 'dashed', marginVertical: 2 },
+  totalText: { fontSize: 13, lineHeight: 18, fontWeight: '700' },
+  body: { fontSize: 14, lineHeight: 20 },
+  small: { fontSize: 13 },
+  tiny: { fontSize: 11 },
+  flex1: { flex: 1 },
+  flexShrink: { flexShrink: 1 },
+  timeline: { gap: 8 },
+  timelineRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  rail: { width: 10, alignItems: 'center' },
+  // Garis menembus jarak antar-baris (gap 8) sampai 3px sebelum titik berikutnya (marginTop 5).
+  railLine: { flex: 1, width: 2, borderRadius: 1, marginTop: 3, marginBottom: -10 },
+  entryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  entryDates: { marginTop: 4, gap: 2 },
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
+  footer: { width: '100%', borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 20 },
+  footerInner: { width: '100%', alignSelf: 'center' },
+  footerBtn: { width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  footerBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  disabled: { opacity: 0.45 },
   clickable: Platform.select({ web: { cursor: 'pointer' } as object, default: {} }) as object,
 });
