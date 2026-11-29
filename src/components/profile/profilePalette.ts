@@ -41,7 +41,8 @@ const DARK: ProfilePalette = {
   divider: 'rgba(255, 255, 255, 0.1)',
   actionBoxBg: '#232326',
   actionBoxBorder: 'rgba(255, 255, 255, 0.08)',
-  actionIconColor: '#FF8A70',
+  // Warna ikon "Pesanan Saya" sengaja sama dengan light mode
+  actionIconColor: Brand.orange,
   actionLabel: '#D4D4D8',
   closeBtnBg: '#FFFFFF',
   closeBtnIcon: '#0A0A0A',
