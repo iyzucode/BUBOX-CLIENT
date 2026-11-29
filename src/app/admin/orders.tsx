@@ -69,7 +69,8 @@ const tabLabel = (id: string, label: string) => (id === 'ATTENTION' ? 'Perlu tin
  */
 export default function AdminOrdersScreen() {
   const theme = useTheme();
-  const roles = useAuthStore((s) => s.user?.roles ?? []).map((r) => r.toLowerCase());
+  // Pilih referensi roles apa adanya; fallback [] di luar selector agar snapshot store stabil
+  const roles = (useAuthStore((s) => s.user?.roles) ?? []).map((r) => r.toLowerCase());
   const isManager = roles.some((r) => r === 'admin' || r === 'super admin');
   const canSeeOrders = isManager || roles.includes('owner');
   const canAdvance = isManager || roles.includes('kitchen') || roles.includes('driver');
