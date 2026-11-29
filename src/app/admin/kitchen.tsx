@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { KitchenIcon, groupIconName, type KitchenIconName } from '@/components/kitchen/KitchenIcons';
 import { KitchenDateNav, KitchenRecapList } from '@/components/kitchen/KitchenParts';
 import { ThemedText } from '@/components/themed-text';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -12,6 +13,7 @@ import { toDateKey } from '@/features/order/dateUtils';
 import { formatDateTime, formatLongDate, toneColors } from '@/features/order/orderStatus';
 import { useLeavePageWarning } from '@/hooks/use-leave-page-warning';
 import { useTheme } from '@/hooks/use-theme';
+import { useWakeLock } from '@/hooks/use-wake-lock';
 import { getApiErrorMessage } from '@/services/apiError';
 import type { KitchenGroup, KitchenPackage } from '@/types/kitchen';
 import { confirmAction, showAlert } from '@/utils/alert';
@@ -20,8 +22,9 @@ const clickable = Platform.select({ web: { cursor: 'pointer' as const } }) ?? {}
 const RECAP = 'RECAP';
 const GROUP_KEY = 'bubox-kitchen-group';
 const draftKey = (date: string) => `bubox-kitchen-draft:${date}`;
+const ackKey = (date: string) => `bubox-kitchen-cancel-ack:${date}`;
 
-// Penyimpanan per perangkat (kelompok terakhir & draf centang); aman bila localStorage tidak tersedia
+// Penyimpanan per perangkat (kelompok terakhir, draf centang, pembatalan yang sudah dicek); aman bila localStorage tidak tersedia
 const readStorage = (key: string): string | null => {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
@@ -37,33 +40,42 @@ const writeStorage = (key: string, value: string | null) => {
     // tidak tersedia: cukup berlaku di sesi ini
   }
 };
-const readDraft = (date: string): Record<string, string[]> => {
+const readJson = <T,>(key: string, fallback: T): T => {
   try {
-    return JSON.parse(readStorage(draftKey(date)) ?? '{}') as Record<string, string[]>;
+    return JSON.parse(readStorage(key) ?? 'null') ?? fallback;
   } catch {
-    return {};
+    return fallback;
   }
 };
 
 /**
  * Dapur (hari H): daftar yang sudah dirilis admin. "Rekap masak" = total per menu untuk dimasak;
  * per outlet / zona = paket untuk dikemas. Centangan disimpan sebagai draf di perangkat dan baru dikirim
- * lewat tombol "Simpan siap" di bawah kelompok.
+ * lewat tombol "Simpan siap" di bar bawah. Layar dijaga tetap menyala selama halaman terbuka.
  */
 export default function KitchenScreen() {
   const theme = useTheme();
   const { isDark } = useThemeContext();
   const [date, setDate] = useState(() => toDateKey(new Date()));
   const [selected, setSelected] = useState<string>(() => readStorage(GROUP_KEY) ?? RECAP);
-  const [draftState, setDraftState] = useState(() => ({ date, checks: readDraft(date) }));
+  const [local, setLocal] = useState(() => ({
+    date,
+    checks: readJson<Record<string, string[]>>(draftKey(date), {}),
+    acked: readJson<string[]>(ackKey(date), []),
+  }));
+  const [readyOpen, setReadyOpen] = useState<Record<string, boolean>>({});
 
   const { data, isPending, isError, error, refetch, isFetching, dataUpdatedAt } = useKitchenBoard(date);
   const { data: categories } = useGetMenuCategories();
   const markReady = useMarkKitchenReady();
+  const screenAwake = useWakeLock(!!data?.released);
 
-  // Draf mengikuti tanggal: tanggal berganti → muat draf tanggal itu
-  if (draftState.date !== date) setDraftState({ date, checks: readDraft(date) });
-  const checks = draftState.date === date ? draftState.checks : {};
+  // Draf & pembatalan yang sudah dicek mengikuti tanggal: tanggal berganti → muat milik tanggal itu
+  if (local.date !== date) {
+    setLocal({ date, checks: readJson(draftKey(date), {}), acked: readJson(ackKey(date), []) });
+  }
+  const checks = local.date === date ? local.checks : {};
+  const acked = new Set(local.date === date ? local.acked : []);
 
   const groups = data?.released ? data.groups : [];
   const group = groups.find((g) => g.key === selected) ?? null;
@@ -78,10 +90,21 @@ export default function KitchenScreen() {
   const totalDraft = groups.reduce((sum, g) => sum + draftOf(g).length, 0);
   useLeavePageWarning(totalDraft > 0);
 
+  // Paket yang dibatalkan admin setelah rilis dan belum dicek dapur
+  const newlyCancelled = groups.flatMap((g) =>
+    g.items.filter((p) => p.cancelledAfterRelease && !acked.has(p.orderDayId)).map((p) => ({ group: g, pkg: p }))
+  );
+
   const saveChecks = (next: Record<string, string[]>) => {
-    setDraftState({ date, checks: next });
+    setLocal((prev) => ({ ...prev, date, checks: next }));
     const hasAny = Object.values(next).some((ids) => ids.length > 0);
     writeStorage(draftKey(date), hasAny ? JSON.stringify(next) : null);
+  };
+
+  const ackCancelled = () => {
+    const next = [...new Set([...acked, ...newlyCancelled.map((c) => c.pkg.orderDayId)])];
+    setLocal((prev) => ({ ...prev, date, acked: next }));
+    writeStorage(ackKey(date), JSON.stringify(next));
   };
 
   const choose = (key: string) => {
@@ -131,9 +154,11 @@ export default function KitchenScreen() {
   const card = [styles.card, { backgroundColor: theme.card, borderColor: theme.border }];
   const success = toneColors('success', isDark);
   const danger = toneColors('danger', isDark);
+  const warning = toneColors('warning', isDark);
 
-  const chip = (key: string, label: string, sub: string | null, done: boolean) => {
+  const chip = (key: string, label: string, icon: KitchenIconName, sub: string | null, done: boolean) => {
     const active = view === key;
+    const color = active ? theme.primary : theme.text;
     return (
       <Pressable
         key={key}
@@ -143,8 +168,16 @@ export default function KitchenScreen() {
         accessibilityState={{ selected: active }}
         aria-selected={active}
       >
-        <ThemedText style={[styles.chipText, { color: active ? theme.primary : theme.text }]} numberOfLines={1}>{label}</ThemedText>
-        {sub ? <ThemedText style={[styles.chipSub, { color: done ? success.text : theme.textSecondary }]}>{sub}</ThemedText> : null}
+        <View style={styles.chipHead}>
+          <KitchenIcon name={icon} color={color} size={18} />
+          <ThemedText style={[styles.chipText, { color }]} numberOfLines={1}>{label}</ThemedText>
+        </View>
+        {sub ? (
+          <View style={styles.chipHead}>
+            {done ? <KitchenIcon name="checkCircle" color={success.text} size={14} /> : null}
+            <ThemedText style={[styles.chipSub, { color: done ? success.text : theme.textSecondary }]}>{sub}</ThemedText>
+          </View>
+        ) : null}
       </Pressable>
     );
   };
@@ -161,10 +194,10 @@ export default function KitchenScreen() {
         style={[
           styles.pkg,
           !locked && clickable,
-          { borderColor: checked ? theme.primary : theme.border },
+          { borderColor: checked ? theme.primary : theme.border, backgroundColor: theme.card },
           checked && { backgroundColor: theme.primaryLight },
           p.isReady && { backgroundColor: success.bg, borderColor: success.bg },
-          p.cancelledAfterRelease && { backgroundColor: danger.bg, borderColor: danger.bg },
+          p.cancelledAfterRelease && { backgroundColor: danger.bg, borderColor: danger.text },
         ]}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: boxOn, disabled: locked }}
@@ -179,9 +212,9 @@ export default function KitchenScreen() {
           ]}
         >
           {p.cancelledAfterRelease ? (
-            <ThemedText style={[styles.bigTick, { color: danger.text }]}>✕</ThemedText>
+            <KitchenIcon name="x" color={danger.text} size={20} strokeWidth={3} />
           ) : boxOn ? (
-            <ThemedText style={styles.bigTick}>✓</ThemedText>
+            <KitchenIcon name="check" color="#FFFFFF" size={20} strokeWidth={3} />
           ) : null}
         </View>
         <View style={styles.flex}>
@@ -197,13 +230,22 @@ export default function KitchenScreen() {
             </ThemedText>
           ))}
           {p.notes ? (
-            <View style={[styles.note, { borderColor: theme.warning, backgroundColor: toneColors('warning', isDark).bg }]}>
-              <ThemedText style={[styles.noteText, { color: toneColors('warning', isDark).text }]}>📝 {p.notes}</ThemedText>
+            <View style={[styles.note, { borderColor: theme.warning, backgroundColor: warning.bg }]}>
+              <KitchenIcon name="note" color={warning.text} size={18} />
+              <ThemedText style={[styles.noteText, { color: warning.text }]}>{p.notes}</ThemedText>
             </View>
           ) : null}
-          {p.isReady ? <ThemedText style={[styles.pkgState, { color: success.text }]}>✓ Siap</ThemedText> : null}
+          {p.isReady ? (
+            <View style={styles.pkgStateRow}>
+              <KitchenIcon name="checkCircle" color={success.text} size={16} />
+              <ThemedText style={[styles.pkgState, { color: success.text }]}>Siap</ThemedText>
+            </View>
+          ) : null}
           {p.cancelledAfterRelease ? (
-            <ThemedText style={[styles.pkgState, { color: danger.text }]}>Dibatalkan admin setelah dirilis, jangan dikemas</ThemedText>
+            <View style={styles.pkgStateRow}>
+              <KitchenIcon name="alert" color={danger.text} size={16} />
+              <ThemedText style={[styles.pkgState, { color: danger.text }]}>Dibatalkan admin setelah dirilis, jangan dikemas</ThemedText>
+            </View>
           ) : null}
         </View>
       </Pressable>
@@ -214,11 +256,18 @@ export default function KitchenScreen() {
     const draft = draftOf(g);
     const remaining = checkable(g).size;
     const allChecked = remaining > 0 && draft.length === remaining;
+    // Yang dibatalkan paling atas (harus dipisahkan), lalu yang belum siap; yang sudah siap dilipat di bawah
+    const cancelled = g.items.filter((p) => p.cancelledAfterRelease);
+    const pending = g.items.filter((p) => !p.isReady && !p.cancelledAfterRelease);
+    const ready = g.items.filter((p) => p.isReady && !p.cancelledAfterRelease);
+    const showReady = readyOpen[g.key] ?? false;
     return (
       <>
         <View style={card}>
           <View style={styles.groupHead}>
-            <ThemedText style={styles.groupIcon}>{g.kind === 'OUTLET' ? '🏪' : '🛵'}</ThemedText>
+            <View style={[styles.groupIconWrap, { backgroundColor: theme.backgroundElement }]}>
+              <KitchenIcon name={groupIconName(g.kind)} color={theme.text} size={26} />
+            </View>
             <View style={styles.flex}>
               <ThemedText style={[styles.groupName, strong]}>{g.name}</ThemedText>
               {g.subtitle ? <ThemedText style={[styles.small, muted]}>{g.subtitle}</ThemedText> : null}
@@ -242,30 +291,74 @@ export default function KitchenScreen() {
         </View>
 
         <View style={styles.listHead}>
-          <ThemedText style={[styles.listTitle, strong]}>Paket ({g.items.length})</ThemedText>
+          <ThemedText style={[styles.listTitle, strong]}>
+            Perlu dikemas ({pending.length}){cancelled.length > 0 ? ` · ${cancelled.length} batal` : ''}
+          </ThemedText>
           {remaining > 0 ? (
-            <Pressable onPress={() => toggleAll(g)} style={[styles.linkBtn, clickable]} accessibilityRole="button">
-              <ThemedText style={[styles.link, { color: theme.primary }]}>{allChecked ? 'Batal centang semua' : 'Centang semua'}</ThemedText>
+            <Pressable
+              onPress={() => toggleAll(g)}
+              style={[styles.outlineBtn, clickable, { borderColor: theme.primary }]}
+              accessibilityRole="button"
+            >
+              <ThemedText style={[styles.outlineBtnText, { color: theme.primary }]}>{allChecked ? 'Batal centang semua' : 'Centang semua'}</ThemedText>
             </Pressable>
           ) : null}
         </View>
-        <View style={styles.pkgList}>{g.items.map((p) => renderPackage(g, p))}</View>
+        {cancelled.length + pending.length > 0 ? (
+          <View style={styles.pkgList}>
+            {cancelled.map((p) => renderPackage(g, p))}
+            {pending.map((p) => renderPackage(g, p))}
+          </View>
+        ) : (
+          <View style={[card, styles.allDone, { backgroundColor: success.bg, borderColor: success.bg }]}>
+            <KitchenIcon name="checkCircle" color={success.text} size={22} />
+            <ThemedText style={[styles.allDoneText, { color: success.text }]}>Semua paket kelompok ini sudah siap.</ThemedText>
+          </View>
+        )}
 
-        {/* Simpan di paling bawah, setelah semua paket kelompok ini selesai dicek */}
-        <View style={[styles.saveBar, { borderTopColor: theme.border }]}>
-          <ThemedText style={[styles.small, muted, styles.flex]}>
-            {remaining === 0 ? 'Semua paket kelompok ini sudah siap.' : `${draft.length} dari ${remaining} paket dicentang. Belum tersimpan sampai tombol ditekan.`}
-          </ThemedText>
-          <Pressable
-            onPress={() => submit(g)}
-            disabled={draft.length === 0 || markReady.isPending}
-            style={[styles.saveBtn, clickable, { backgroundColor: theme.primary }, (draft.length === 0 || markReady.isPending) && styles.disabled]}
-            accessibilityRole="button"
-          >
-            {markReady.isPending ? <ActivityIndicator color="#FFFFFF" /> : <ThemedText style={styles.saveBtnText}>Simpan siap ({draft.length} paket)</ThemedText>}
-          </Pressable>
-        </View>
+        {ready.length > 0 ? (
+          <>
+            <Pressable
+              onPress={() => setReadyOpen((prev) => ({ ...prev, [g.key]: !showReady }))}
+              style={[styles.readyToggle, clickable, { borderColor: theme.border, backgroundColor: theme.card }]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showReady }}
+              aria-expanded={showReady}
+            >
+              <KitchenIcon name="checkCircle" color={success.text} size={20} />
+              <ThemedText style={[styles.readyToggleText, strong, styles.flex]}>Sudah siap ({ready.length})</ThemedText>
+              <ThemedText style={[styles.small, muted]}>{showReady ? 'Sembunyikan' : 'Tampilkan'}</ThemedText>
+              <KitchenIcon name={showReady ? 'chevronUp' : 'chevronDown'} color={theme.textSecondary} size={18} />
+            </Pressable>
+            {showReady ? <View style={styles.pkgList}>{ready.map((p) => renderPackage(g, p))}</View> : null}
+          </>
+        ) : null}
       </>
+    );
+  };
+
+  const renderCancelledBanner = () => {
+    if (newlyCancelled.length === 0) return null;
+    return (
+      <View style={[styles.alertBanner, { backgroundColor: danger.bg, borderColor: danger.text }]} accessibilityRole="alert" aria-live="polite">
+        <View style={styles.alertHead}>
+          <KitchenIcon name="alert" color={danger.text} size={24} />
+          <ThemedText style={[styles.alertTitle, { color: danger.text }]}>
+            {newlyCancelled.length} paket dibatalkan admin setelah dirilis, jangan dikemas
+          </ThemedText>
+        </View>
+        {newlyCancelled.map(({ group: g, pkg: p }) => (
+          <Pressable key={p.orderDayId} onPress={() => choose(g.key)} style={[styles.alertRow, clickable]} accessibilityRole="link">
+            <KitchenIcon name={groupIconName(g.kind)} color={danger.text} size={18} />
+            <ThemedText style={[styles.alertRowText, { color: danger.text }]}>
+              {p.recipientName} · {shortOrderNumber(p.orderNumber)} · {g.name}
+            </ThemedText>
+          </Pressable>
+        ))}
+        <Pressable onPress={ackCancelled} style={[styles.alertBtn, clickable, { backgroundColor: danger.text }]} accessibilityRole="button">
+          <ThemedText style={styles.alertBtnText}>Sudah dipisahkan</ThemedText>
+        </Pressable>
+      </View>
     );
   };
 
@@ -281,9 +374,9 @@ export default function KitchenScreen() {
     if (!data.released) {
       return (
         <View style={[card, styles.emptyCard]}>
-          <ThemedText style={styles.emptyIcon}>🔒</ThemedText>
+          <KitchenIcon name="lock" color={theme.textSecondary} size={36} />
           <ThemedText style={[styles.emptyTitle, strong]}>Belum dirilis admin</ThemedText>
-          <ThemedText style={[styles.small, muted, styles.center]}>
+          <ThemedText style={[styles.body, muted, styles.center]}>
             Daftar masak {formatLongDate(date)} akan muncul di sini setelah admin memvalidasi dan merilisnya.
           </ThemedText>
         </View>
@@ -306,18 +399,23 @@ export default function KitchenScreen() {
           ) : null}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {chip(RECAP, '🍳 Rekap masak', `${data.portions} porsi`, false)}
+        {renderCancelledBanner()}
+
+        <View style={styles.chips}>
+          {chip(RECAP, 'Rekap masak', 'pot', `${data.portions} porsi`, false)}
           {groups.map((g) =>
-            chip(g.key, `${g.kind === 'OUTLET' ? '🏪' : '🛵'} ${g.name}`, `${g.readyPackages}/${g.packages} ✓`, g.packages > 0 && g.readyPackages === g.packages)
+            chip(g.key, g.name, groupIconName(g.kind), `${g.readyPackages}/${g.packages} siap`, g.packages > 0 && g.readyPackages === g.packages)
           )}
-        </ScrollView>
+        </View>
 
         {group ? (
           renderGroup(group)
         ) : (
           <View style={card}>
-            <ThemedText style={[styles.cardTitle, strong]}>Total yang dimasak</ThemedText>
+            <View style={styles.cardTitleRow}>
+              <KitchenIcon name="pot" color={theme.text} size={22} />
+              <ThemedText style={[styles.cardTitle, strong]}>Total yang dimasak</ThemedText>
+            </View>
             <KitchenRecapList recap={data.recap} categories={categories} large />
           </View>
         )}
@@ -325,67 +423,122 @@ export default function KitchenScreen() {
     );
   };
 
+  // Bar simpan menempel di bawah selama kelompok yang dibuka masih punya paket yang bisa dicentang
+  const barGroup = group && checkable(group).size > 0 ? group : null;
+  const barDraft = barGroup ? draftOf(barGroup).length : 0;
+  const otherDraft = totalDraft - barDraft;
+  const barDisabled = barDraft === 0 || markReady.isPending;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <ScreenHeader title="Dapur" subtitle="Masak & kemas per outlet dan zona" fallbackHref="/admin" />
       <ScrollView contentContainerStyle={styles.scroll}>
         <KitchenDateNav date={date} onChange={setDate} />
         {renderBody()}
-        <ThemedText style={[styles.small, muted, styles.footer]}>
-          {isFetching ? 'Memperbarui…' : dataUpdatedAt ? `Diperbarui otomatis tiap menit · terakhir ${formatDateTime(new Date(dataUpdatedAt).toISOString())}` : ''}
-        </ThemedText>
+        <View style={styles.footer}>
+          {screenAwake ? (
+            <View style={styles.footerItem}>
+              <KitchenIcon name="sun" color={theme.textSecondary} size={14} />
+              <ThemedText style={[styles.small, muted]}>Layar dijaga tetap menyala</ThemedText>
+            </View>
+          ) : null}
+          <ThemedText style={[styles.small, muted]}>
+            {isFetching ? 'Memperbarui…' : dataUpdatedAt ? `Diperbarui otomatis tiap menit · terakhir ${formatDateTime(new Date(dataUpdatedAt).toISOString())}` : ''}
+          </ThemedText>
+        </View>
       </ScrollView>
+
+      {barGroup ? (
+        <View style={[styles.saveBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+          <View style={styles.saveBarInner}>
+            <View style={styles.flex}>
+              <ThemedText style={[styles.saveBarTitle, strong]}>
+                {barDraft} dari {checkable(barGroup).size} paket dicentang · {barGroup.name}
+              </ThemedText>
+              <ThemedText style={[styles.small, muted]}>
+                {barDraft > 0 ? 'Belum tersimpan sampai tombol ditekan.' : 'Centang paket yang sudah selesai dikemas.'}
+                {otherDraft > 0 ? ` ${otherDraft} paket lain dicentang di kelompok lain.` : ''}
+              </ThemedText>
+            </View>
+            <Pressable
+              onPress={() => submit(barGroup)}
+              disabled={barDisabled}
+              style={[styles.saveBtn, clickable, { backgroundColor: theme.primary }, barDisabled && styles.disabled]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: barDisabled, busy: markReady.isPending }}
+            >
+              {markReady.isPending ? <ActivityIndicator color="#FFFFFF" /> : <ThemedText style={styles.saveBtnText}>Simpan siap ({barDraft} paket)</ThemedText>}
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 900, width: '100%', alignSelf: 'center' },
+  scroll: { padding: 16, gap: 14, paddingBottom: 32, maxWidth: 900, width: '100%', alignSelf: 'center' },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   loader: { marginTop: 40 },
-  small: { fontSize: 12 },
-  footer: { textAlign: 'right' },
+  small: { fontSize: 13 },
+  body: { fontSize: 14 },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16, flexWrap: 'wrap' },
+  footerItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   card: { borderWidth: 1, borderRadius: 14, padding: 16, gap: 12 },
-  cardTitle: { fontSize: 16, fontWeight: '700' },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { fontSize: 17, fontWeight: '700' },
   emptyCard: { alignItems: 'center', paddingVertical: 36 },
-  emptyIcon: { fontSize: 32 },
-  emptyTitle: { fontSize: 17, fontWeight: '700' },
+  emptyTitle: { fontSize: 18, fontWeight: '700' },
   summary: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
-  summaryText: { fontSize: 16, fontWeight: '700' },
-  chips: { gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, minWidth: 120, gap: 1 },
-  chipText: { fontSize: 14, fontWeight: '700' },
-  chipSub: { fontSize: 12, fontWeight: '600' },
+  summaryText: { fontSize: 17, fontWeight: '700' },
+  alertBanner: { borderWidth: 1.5, borderRadius: 14, padding: 16, gap: 8 },
+  alertHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  alertTitle: { fontSize: 16, fontWeight: '800', flex: 1 },
+  alertRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 34, paddingVertical: 4 },
+  alertRowText: { fontSize: 15, fontWeight: '600', textDecorationLine: 'underline' },
+  alertBtn: { alignSelf: 'flex-start', marginLeft: 34, marginTop: 4, borderRadius: 10, paddingHorizontal: 16, height: 40, justifyContent: 'center' },
+  alertBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, minWidth: 140, gap: 2 },
+  chipHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chipText: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  chipSub: { fontSize: 13, fontWeight: '600' },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  groupIcon: { fontSize: 24 },
-  groupName: { fontSize: 18, fontWeight: '800' },
+  groupIconWrap: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  groupName: { fontSize: 19, fontWeight: '800' },
   groupStats: { alignItems: 'flex-end' },
-  groupProgress: { fontSize: 16, fontWeight: '800' },
+  groupProgress: { fontSize: 17, fontWeight: '800' },
   miniRecap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   miniChip: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  miniText: { fontSize: 13, fontWeight: '500' },
-  miniQty: { fontSize: 14, fontWeight: '800' },
-  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  listTitle: { fontSize: 15, fontWeight: '700' },
-  linkBtn: { paddingVertical: 4, paddingHorizontal: 4 },
-  link: { fontSize: 14, fontWeight: '700' },
+  miniText: { fontSize: 14, fontWeight: '500' },
+  miniQty: { fontSize: 15, fontWeight: '800' },
+  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  listTitle: { fontSize: 16, fontWeight: '700' },
+  outlineBtn: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 16, height: 40, justifyContent: 'center' },
+  outlineBtnText: { fontSize: 14, fontWeight: '700' },
   pkgList: { gap: 10 },
-  pkg: { flexDirection: 'row', gap: 14, borderWidth: 1.5, borderRadius: 14, padding: 14, alignItems: 'flex-start' },
-  bigBox: { width: 32, height: 32, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  bigTick: { color: '#FFFFFF', fontSize: 18, fontWeight: '900', lineHeight: 22 },
-  pkgHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  pkgName: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
-  pkgNo: { fontSize: 12, fontWeight: '600' },
-  pkgItem: { fontSize: 15, marginTop: 4 },
-  pkgQty: { fontSize: 15, fontWeight: '800' },
-  pkgState: { fontSize: 13, fontWeight: '700', marginTop: 6 },
+  pkg: { flexDirection: 'row', gap: 14, borderWidth: 1.5, borderRadius: 14, padding: 16, alignItems: 'flex-start' },
+  bigBox: { width: 34, height: 34, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  pkgHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  pkgName: { fontSize: 18, fontWeight: '700', flexShrink: 1 },
+  pkgNo: { fontSize: 14, fontWeight: '600' },
+  pkgItem: { fontSize: 16, marginTop: 4 },
+  pkgQty: { fontSize: 16, fontWeight: '800' },
+  pkgStateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  pkgState: { fontSize: 14, fontWeight: '700' },
   strike: { textDecorationLine: 'line-through' },
-  note: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginTop: 8 },
-  noteText: { fontSize: 14, fontWeight: '700' },
-  saveBar: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, paddingTop: 14 },
-  saveBtn: { borderRadius: 12, paddingHorizontal: 22, paddingVertical: 14, minWidth: 220, alignItems: 'center' },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginTop: 8 },
+  noteText: { fontSize: 15, fontWeight: '700', flex: 1 },
+  allDone: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  allDoneText: { fontSize: 15, fontWeight: '700' },
+  readyToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, height: 52 },
+  readyToggleText: { fontSize: 15, fontWeight: '700' },
+  saveBar: { borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
+  saveBarInner: { flexDirection: 'row', alignItems: 'center', gap: 16, maxWidth: 900, width: '100%', alignSelf: 'center' },
+  saveBarTitle: { fontSize: 15, fontWeight: '700' },
+  saveBtn: { borderRadius: 12, paddingHorizontal: 22, height: 52, minWidth: 240, alignItems: 'center', justifyContent: 'center' },
   saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   disabled: { opacity: 0.45 },
 });

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { KitchenIcon } from '@/components/kitchen/KitchenIcons';
 import { ThemedText } from '@/components/themed-text';
 import { addDaysKey } from '@/features/order/adminBoardUtils';
 import { toDateKey } from '@/features/order/dateUtils';
@@ -42,13 +43,16 @@ export const KitchenDateNav: React.FC<{ date: string; onChange: (date: string) =
       {preset(tomorrow, 'Besok')}
       <View style={[styles.nav, { borderColor: theme.border, backgroundColor: theme.card }]}>
         <Pressable onPress={() => onChange(addDaysKey(date, -1))} style={[styles.navBtn, clickable]} accessibilityRole="button" accessibilityLabel="Hari sebelumnya">
-          <ThemedText style={[styles.navArrow, { color: theme.text }]}>‹</ThemedText>
+          <KitchenIcon name="chevronLeft" color={theme.text} size={22} />
         </Pressable>
-        <ThemedText style={[styles.navLabel, { color: theme.text }]} numberOfLines={1}>
-          🗓️ {formatLongDate(date)}
-        </ThemedText>
+        <View style={styles.navCenter}>
+          <KitchenIcon name="calendar" color={theme.textSecondary} size={18} />
+          <ThemedText style={[styles.navLabel, { color: theme.text }]} numberOfLines={1}>
+            {formatLongDate(date)}
+          </ThemedText>
+        </View>
         <Pressable onPress={() => onChange(addDaysKey(date, 1))} style={[styles.navBtn, clickable]} accessibilityRole="button" accessibilityLabel="Hari berikutnya">
-          <ThemedText style={[styles.navArrow, { color: theme.text }]}>›</ThemedText>
+          <KitchenIcon name="chevronRight" color={theme.text} size={22} />
         </Pressable>
       </View>
     </View>
@@ -98,19 +102,19 @@ export const KitchenRecapList: React.FC<{
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  preset: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
-  presetText: { fontSize: 14, fontWeight: '600' },
-  nav: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, flexGrow: 1, minWidth: 260 },
-  navBtn: { paddingHorizontal: 14, paddingVertical: 8 },
-  navArrow: { fontSize: 18 },
-  navLabel: { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '600' },
-  empty: { fontSize: 13, paddingVertical: 8 },
+  preset: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, height: 44, justifyContent: 'center' },
+  presetText: { fontSize: 15, fontWeight: '600' },
+  nav: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, flexGrow: 1, minWidth: 260, height: 44 },
+  navBtn: { width: 48, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  navCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  navLabel: { fontSize: 16, fontWeight: '600' },
+  empty: { fontSize: 14, paddingVertical: 8 },
   recap: { gap: 16 },
   recapGroup: { gap: 4 },
   recapHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderBottomWidth: 1, paddingBottom: 6, marginBottom: 2 },
   cat: { fontSize: 14, fontWeight: '700' },
   catLarge: { fontSize: 18, fontWeight: '800' },
-  catTotal: { fontSize: 12, fontWeight: '600' },
+  catTotal: { fontSize: 13, fontWeight: '600' },
   catTotalLarge: { fontSize: 15, fontWeight: '700' },
   recapRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   menu: { fontSize: 14 },
