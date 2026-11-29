@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { useTheme } from '@/hooks/use-theme';
 import type { AdminFacets, BoardView, FacetOption } from '@/types/adminOrders';
 
@@ -128,7 +129,7 @@ export const BoardFilterDrawer: React.FC<BoardFilterDrawerProps> = ({ view, face
             )}
           </View>
           <Pressable onPress={onClose} style={[styles.close, clickable, { backgroundColor: theme.backgroundElement }]} accessibilityRole="button" accessibilityLabel="Tutup">
-            <ThemedText style={[styles.body, strong]}>✕</ThemedText>
+            <AdminIcon name="x" color={theme.text} size={18} />
           </Pressable>
         </View>
 
@@ -278,7 +279,7 @@ const Box: React.FC<{ checked: boolean }> = ({ checked }) => {
   const theme = useTheme();
   return (
     <View style={[styles.box, { borderColor: checked ? theme.primary : theme.border, backgroundColor: checked ? theme.primary : theme.card }]}>
-      {checked ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
+      {checked ? <AdminIcon name="check" color="#FFFFFF" size={13} strokeWidth={3} /> : null}
     </View>
   );
 };
@@ -309,7 +310,7 @@ const MultiSelect: React.FC<{
         accessibilityLabel={label ?? allLabel}
       >
         <ThemedText style={[styles.body, styles.flex, { color: theme.text }]} numberOfLines={1}>{summary}</ThemedText>
-        <ThemedText style={[styles.body, { color: theme.textSecondary }]}>{open ? '⌃' : '⌄'}</ThemedText>
+        <AdminIcon name={open ? 'chevronUp' : 'chevronDown'} color={theme.textSecondary} size={16} />
       </Pressable>
       {open ? (
         <View style={[styles.options, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
@@ -363,7 +364,6 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tick: { color: '#FFFFFF', fontSize: 11, lineHeight: 13, fontWeight: '800' },
   footer: { borderTopWidth: 1, padding: 16, gap: 10 },
   footerRow: { flexDirection: 'row', gap: 10 },
   btn: { borderWidth: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center', justifyContent: 'center' },

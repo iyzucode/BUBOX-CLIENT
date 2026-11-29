@@ -4,10 +4,10 @@ import { Platform } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 
 /**
- * Ikon garis untuk layar Dapur & Validasi Dapur, gaya sama dengan ikon sidebar admin
+ * Ikon garis untuk layar admin (Pesanan, Dapur, Validasi Dapur), gaya sama dengan ikon sidebar
  * (stroke 2, ujung bulat). Layar admin dipakai di web desktop; native memakai glyph cadangan.
  */
-export type KitchenIconName =
+export type AdminIconName =
   | 'store'
   | 'scooter'
   | 'pot'
@@ -23,9 +23,19 @@ export type KitchenIconName =
   | 'chevronRight'
   | 'chevronDown'
   | 'chevronUp'
-  | 'sun';
+  | 'sun'
+  | 'search'
+  | 'filter'
+  | 'sort'
+  | 'sortUp'
+  | 'sortDown'
+  | 'printer'
+  | 'download'
+  | 'bell'
+  | 'refresh'
+  | 'map';
 
-const FALLBACK: Record<KitchenIconName, string> = {
+const FALLBACK: Record<AdminIconName, string> = {
   store: '▣',
   scooter: '➜',
   pot: '◍',
@@ -42,9 +52,19 @@ const FALLBACK: Record<KitchenIconName, string> = {
   chevronDown: '⌄',
   chevronUp: '⌃',
   sun: '☀',
+  search: '⌕',
+  filter: '≡',
+  sort: '⇅',
+  sortUp: '▲',
+  sortDown: '▼',
+  printer: '⎙',
+  download: '↓',
+  bell: '!',
+  refresh: '⟳',
+  map: '▦',
 };
 
-const paths = (name: KitchenIconName) => {
+const paths = (name: AdminIconName) => {
   switch (name) {
     case 'store':
       return (
@@ -128,6 +148,47 @@ const paths = (name: KitchenIconName) => {
       return <polyline points="6 9 12 15 18 9" />;
     case 'chevronUp':
       return <polyline points="6 15 12 9 18 15" />;
+    case 'search':
+      return (
+        <>
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </>
+      );
+    case 'filter':
+      return <path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" />;
+    case 'sort':
+      return <path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" />;
+    case 'sortUp':
+      return <path d="M12 19V5M6 11l6-6 6 6" />;
+    case 'sortDown':
+      return <path d="M12 5v14M6 13l6 6 6-6" />;
+    case 'printer':
+      return (
+        <>
+          <path d="M6 9V3h12v6" />
+          <rect x="3" y="9" width="18" height="8" rx="2" />
+          <path d="M6 14h12v7H6z" />
+        </>
+      );
+    case 'download':
+      return <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />;
+    case 'bell':
+      return (
+        <>
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+        </>
+      );
+    case 'refresh':
+      return (
+        <>
+          <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+          <path d="M21 3v6h-6" />
+        </>
+      );
+    case 'map':
+      return <path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" />;
     case 'sun':
       return (
         <>
@@ -138,7 +199,7 @@ const paths = (name: KitchenIconName) => {
   }
 };
 
-export const KitchenIcon: React.FC<{ name: KitchenIconName; color: string; size?: number; strokeWidth?: number }> = ({
+export const AdminIcon: React.FC<{ name: AdminIconName; color: string; size?: number; strokeWidth?: number }> = ({
   name,
   color,
   size = 20,
@@ -166,4 +227,4 @@ export const KitchenIcon: React.FC<{ name: KitchenIconName; color: string; size?
 };
 
 /** Ikon kelompok: outlet (Ambil Sendiri) atau zona (Pesan Antar). */
-export const groupIconName = (kind: 'OUTLET' | 'ZONE'): KitchenIconName => (kind === 'OUTLET' ? 'store' : 'scooter');
+export const groupIconName = (kind: 'OUTLET' | 'ZONE'): AdminIconName => (kind === 'OUTLET' ? 'store' : 'scooter');

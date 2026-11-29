@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } 
 import { useRouter } from 'expo-router';
 
 import { OrderDetailPanel } from '@/components/admin-orders/OrderDetailPanel';
-import { KitchenIcon, groupIconName, type KitchenIconName } from '@/components/kitchen/KitchenIcons';
+import { AdminIcon, groupIconName, type AdminIconName } from '@/components/ui/AdminIcon';
 import { KitchenDateNav, KitchenRecapList } from '@/components/kitchen/KitchenParts';
 import { ThemedText } from '@/components/themed-text';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -128,7 +128,7 @@ export default function KitchenValidationScreen() {
     );
   };
 
-  const checkIcon = (state: CheckState): KitchenIconName => (state === 'ok' ? 'checkCircle' : state === 'wait' ? 'clock' : 'alert');
+  const checkIcon = (state: CheckState): AdminIconName => (state === 'ok' ? 'checkCircle' : state === 'wait' ? 'clock' : 'alert');
   const checkColor = (state: CheckState) =>
     state === 'ok' ? toneColors('success', isDark).text : state === 'wait' ? theme.textSecondary : toneColors('warning', isDark).text;
 
@@ -152,7 +152,7 @@ export default function KitchenValidationScreen() {
               {i.name}
               {i.detail ? <ThemedText style={[styles.issue, muted]}>{` · ${i.detail}`}</ThemedText> : null}
             </ThemedText>
-            <KitchenIcon name="chevronRight" color={theme.textSecondary} size={16} />
+            <AdminIcon name="chevronRight" color={theme.textSecondary} size={16} />
           </Pressable>
         ))}
         {issues.length > ISSUE_PREVIEW ? (
@@ -257,7 +257,7 @@ export default function KitchenValidationScreen() {
         <View style={[styles.banner, { backgroundColor: data.release ? relTone.bg : theme.backgroundElement }]}>
           <View style={styles.flex}>
             <View style={styles.iconRow}>
-              <KitchenIcon name={data.release ? 'checkCircle' : 'lock'} color={data.release ? relTone.text : theme.text} size={20} />
+              <AdminIcon name={data.release ? 'checkCircle' : 'lock'} color={data.release ? relTone.text : theme.text} size={20} />
               <ThemedText style={[styles.bannerTitle, { color: data.release ? relTone.text : theme.text }]}>
                 {data.release ? 'Sudah dirilis ke dapur' : 'Belum dirilis ke dapur'}
               </ThemedText>
@@ -281,7 +281,7 @@ export default function KitchenValidationScreen() {
           {checks.map((c) => (
             <View key={c.key} style={styles.check}>
               <View style={styles.checkIcon}>
-                <KitchenIcon name={checkIcon(c.state)} color={checkColor(c.state)} size={20} />
+                <AdminIcon name={checkIcon(c.state)} color={checkColor(c.state)} size={20} />
               </View>
               <View style={styles.flex}>
                 <ThemedText style={[styles.checkTitle, strong]}>
@@ -307,7 +307,7 @@ export default function KitchenValidationScreen() {
           ) : (
             data.groups.map((g) => (
               <View key={g.key} style={[styles.groupRow, { borderTopColor: theme.border }]}>
-                <KitchenIcon name={groupIconName(g.kind)} color={theme.textSecondary} size={22} />
+                <AdminIcon name={groupIconName(g.kind)} color={theme.textSecondary} size={22} />
                 <View style={styles.flex}>
                   <ThemedText style={[styles.groupName, strong]}>{g.name}</ThemedText>
                   {g.subtitle ? <ThemedText style={[styles.small, muted]}>{g.subtitle}</ThemedText> : null}
@@ -321,7 +321,7 @@ export default function KitchenValidationScreen() {
         {/* Rekap masak */}
         <View style={card}>
           <View style={styles.iconRow}>
-            <KitchenIcon name="pot" color={theme.text} size={20} />
+            <AdminIcon name="pot" color={theme.text} size={20} />
             <ThemedText style={[styles.cardTitle, strong]}>Rekap masak</ThemedText>
           </View>
           <KitchenRecapList recap={data.recap} categories={categories} />

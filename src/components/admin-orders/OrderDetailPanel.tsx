@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { StatusBadge } from '@/components/order/StatusBadge';
 import { useThemeContext } from '@/context/ThemeContext';
 import { NEXT_DAY_ACTION, formatTime } from '@/features/order/adminBoardUtils';
@@ -84,9 +85,10 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
           <ThemedText style={[styles.sectionTitle, muted]}>PEMBAYARAN · QRIS</ThemedText>
           {data.paymentNeedsReview ? (
             <View style={[styles.alert, { backgroundColor: toneColors('warning', isDark).bg }]}>
-              <ThemedText style={[styles.small, styles.bold, { color: toneColors('warning', isDark).text }]}>
-                ⚠ Pembayaran perlu ditinjau
-              </ThemedText>
+              <View style={styles.iconLine}>
+                <AdminIcon name="alert" color={toneColors('warning', isDark).text} size={16} />
+                <ThemedText style={[styles.small, styles.bold, { color: toneColors('warning', isDark).text }]}>Pembayaran perlu ditinjau</ThemedText>
+              </View>
               <ThemedText style={[styles.small, { color: toneColors('warning', isDark).text }]}>
                 {data.paymentReviewNote ?? 'Nominal tidak cocok.'} Cocokkan dengan dashboard Midtrans.
               </ThemedText>
@@ -122,7 +124,10 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
           ) : null}
           {order.notes ? (
             <View style={[styles.alert, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText style={[styles.small, strong]}>📝 {order.notes}</ThemedText>
+              <View style={styles.iconLine}>
+                <AdminIcon name="note" color={theme.textSecondary} size={16} />
+                <ThemedText style={[styles.small, strong, styles.flex]}>{order.notes}</ThemedText>
+              </View>
             </View>
           ) : null}
         </View>
@@ -164,7 +169,7 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
                   <ThemedText style={[styles.body, styles.bold, strong]}>
                     Hari {i + 1} · {formatShortDate(day.deliveryDate)}
                   </ThemedText>
-                  <StatusBadge kind="day" status={day.statusCode} size="sm" />
+                  <StatusBadge kind="day" status={day.statusCode} size="sm" showIcon={false} />
                 </View>
                 {day.items.map((it) => (
                   <ThemedText key={it.id} style={[styles.small, strong]}>
@@ -172,15 +177,21 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
                   </ThemedText>
                 ))}
                 {isDelivery ? (
-                  <ThemedText style={[styles.small, a?.driverUserId ? muted : { color: theme.warning }]}>
-                    🗺️ {a?.zoneName ?? 'Belum ada zona'} · 🛵 {a?.driverName ?? 'Belum ada driver'}
-                  </ThemedText>
+                  <View style={styles.iconLine}>
+                    <AdminIcon name="map" color={a?.zoneName ? theme.textSecondary : theme.warning} size={15} />
+                    <ThemedText style={[styles.small, a?.zoneName ? muted : { color: theme.warning }]}>{a?.zoneName ?? 'Belum ada zona'}</ThemedText>
+                    <AdminIcon name="scooter" color={a?.driverUserId ? theme.textSecondary : theme.warning} size={15} />
+                    <ThemedText style={[styles.small, a?.driverUserId ? muted : { color: theme.warning }]}>{a?.driverName ?? 'Belum ada driver'}</ThemedText>
+                  </View>
                 ) : null}
                 {day.requiresManualRefund && a?.refundedAt ? (
                   <View style={[styles.alert, { backgroundColor: toneColors('success', isDark).bg }]}>
-                    <ThemedText style={[styles.small, styles.bold, { color: toneColors('success', isDark).text }]}>
-                      ✓ Sudah direfund · {formatRupiah(day.daySubtotal)}
-                    </ThemedText>
+                    <View style={styles.iconLine}>
+                      <AdminIcon name="checkCircle" color={toneColors('success', isDark).text} size={16} />
+                      <ThemedText style={[styles.small, styles.bold, { color: toneColors('success', isDark).text }]}>
+                        Sudah direfund · {formatRupiah(day.daySubtotal)}
+                      </ThemedText>
+                    </View>
                     <ThemedText style={[styles.small, { color: toneColors('success', isDark).text }]}>
                       {formatDateTime(a.refundedAt)}{a.refundedByName ? ` · ${a.refundedByName}` : ''}{a.refundNote ? ` · ${a.refundNote}` : ''}
                     </ThemedText>
@@ -284,10 +295,10 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
         <View style={[styles.header, { borderColor: theme.border, backgroundColor: theme.card }]}>
           <View style={styles.flex}>
             <ThemedText style={[styles.title, strong]} numberOfLines={1}>{data?.order.orderNumber ?? 'Detail pesanan'}</ThemedText>
-            {data ? <StatusBadge kind="order" status={data.order.statusCode} size="sm" /> : null}
+            {data ? <StatusBadge kind="order" status={data.order.statusCode} size="sm" showIcon={false} /> : null}
           </View>
           <Pressable onPress={onClose} style={[styles.close, clickable]} accessibilityRole="button" accessibilityLabel="Tutup">
-            <ThemedText style={[styles.title, muted]}>✕</ThemedText>
+            <AdminIcon name="x" color={theme.textSecondary} size={20} />
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.content}>{renderBody()}</ScrollView>
@@ -307,6 +318,7 @@ const Line: React.FC<{ label: string; value: string; strongValue?: boolean }> = 
 };
 
 const styles = StyleSheet.create({
+  iconLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, flexDirection: 'row', zIndex: 20 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   panel: { width: 460, maxWidth: '100%', borderLeftWidth: 1 },

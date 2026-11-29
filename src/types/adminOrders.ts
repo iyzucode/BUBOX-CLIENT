@@ -58,6 +58,8 @@ export interface AdminBoardSummary {
   paidRevenue: number;
   awaitingPayment: number;
   needsAttention: number;
+  /** Batal / kedaluwarsa, tidak termasuk rows. */
+  cancelled?: number;
 }
 
 export interface AdminDayRow {

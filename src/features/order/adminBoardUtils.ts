@@ -31,16 +31,21 @@ export const DAY_SORTS = [
   { id: 'DATE_DESC', label: 'Tanggal kirim terjauh' },
   { id: 'NEWEST', label: 'Pesanan terbaru' },
   { id: 'CUSTOMER', label: 'Nama pelanggan (A-Z)' },
+  { id: 'CUSTOMER_DESC', label: 'Nama pelanggan (Z-A)' },
 ];
 
 export const ORDER_SORTS = [
   { id: 'NEWEST', label: 'Pesanan terbaru' },
   { id: 'OLDEST', label: 'Pesanan terlama' },
   { id: 'DATE_ASC', label: 'Tanggal kirim terdekat' },
+  { id: 'DATE_DESC', label: 'Tanggal kirim terjauh' },
   { id: 'TOTAL_DESC', label: 'Total terbesar' },
+  { id: 'TOTAL_ASC', label: 'Total terkecil' },
+  { id: 'CUSTOMER', label: 'Nama pelanggan (A-Z)' },
+  { id: 'CUSTOMER_DESC', label: 'Nama pelanggan (Z-A)' },
 ];
 
-export const PAGE_SIZES = [10, 20, 50, 100];
+export const PAGE_SIZES = [10, 25, 50, 100];
 
 /** Label tombol aksi utama untuk status hari berikutnya. */
 export const NEXT_DAY_ACTION: Partial<Record<OrderDayStatusCode, string>> = {

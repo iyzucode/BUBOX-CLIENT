@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useNavigationContainerRef, useRouter } from 'expo-router';
 
 import { BoardFilterDrawer, BoardFilters, EMPTY_FILTERS, countActiveFilters } from '@/components/admin-orders/BoardFilterDrawer';
 import { AttentionBanner, BoardSummary, KitchenRecap } from '@/components/admin-orders/BoardSummary';
@@ -10,6 +11,7 @@ import { MenuButton } from '@/components/admin-orders/MenuButton';
 import { OrderDetailPanel } from '@/components/admin-orders/OrderDetailPanel';
 import { ThemedText } from '@/components/themed-text';
 import { ReasonModal } from '@/components/order/ReasonModal';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { SelectModalPicker } from '@/components/ui/SelectModalPicker';
 import { useDrivers, useSetDayDriver } from '@/features/delivery/useDelivery';
 import {
@@ -18,11 +20,13 @@ import {
   ORDER_SORTS,
   ORDER_TABS,
   PAGE_SIZES,
+  addDaysKey,
   bulkResultMessage,
   bulkTargets,
   formatTime,
   shortOrderNumber,
 } from '@/features/order/adminBoardUtils';
+import { boardUrlParams, readBoardUrlState } from '@/features/order/boardUrlState';
 import { toDateKey } from '@/features/order/dateUtils';
 import { buildKitchenSheetHtml, printHtml } from '@/features/order/kitchenSheetPrint';
 import { formatShortDate, nextDayStatus } from '@/features/order/orderStatus';
@@ -76,21 +80,31 @@ export default function AdminOrdersScreen() {
   const canAdvance = isManager || roles.includes('kitchen') || roles.includes('driver');
 
   const today = toDateKey(new Date());
-  const [view, setView] = useState<BoardView>('days');
-  const [basis, setBasis] = useState<DateBasis>('DELIVERY');
-  const [range, setRange] = useState({ from: today, to: today });
-  const [filters, setFilters] = useState<BoardFilters>(EMPTY_FILTERS);
-  // Tab awal "Perlu tindakan"; bila ternyata kosong, otomatis pindah ke "Semua" (sekali, saat layar dibuka)
-  const [dayTab, setDayTab] = useState<DayTab>('ATTENTION');
-  const [orderTab, setOrderTab] = useState<OrderTab>('ATTENTION');
-  const [dayTabResolved, setDayTabResolved] = useState(false);
-  const [orderTabResolved, setOrderTabResolved] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
+  const router = useRouter();
+  const navRef = useNavigationContainerRef();
+  const urlParams = useLocalSearchParams();
+  // Status awal dibaca sekali dari URL (periode, tab, urutan, filter, pencarian, halaman)
+  const [initial] = useState(() => readBoardUrlState(urlParams, today));
+  const [view, setView] = useState<BoardView>(initial.view);
+  const [basis, setBasis] = useState<DateBasis>(initial.basis);
+  const [range, setRange] = useState({ from: initial.from, to: initial.to });
+  const [filters, setFilters] = useState<BoardFilters>(initial.filters);
+  // Tab awal "Perlu tindakan"; bila ternyata kosong, otomatis pindah ke "Semua" (sekali, saat layar dibuka).
+  // Tab dari URL dipakai apa adanya.
+  const [dayTab, setDayTab] = useState<DayTab>(initial.dayTab ?? 'ATTENTION');
+  const [orderTab, setOrderTab] = useState<OrderTab>(initial.orderTab ?? 'ATTENTION');
+  const [dayTabResolved, setDayTabResolved] = useState(initial.dayTab != null);
+  const [orderTabResolved, setOrderTabResolved] = useState(initial.orderTab != null);
+  const [searchInput, setSearchInput] = useState(initial.search);
   const search = useDebouncedValue(searchInput.trim(), 400);
-  const [daySort, setDaySort] = useState('DATE_ASC');
-  const [orderSort, setOrderSort] = useState('NEWEST');
-  const [pageState, setPageState] = useState({ key: '', page: 1 });
-  const [pageSize, setPageSize] = useState(10);
+  const [daySort, setDaySort] = useState(initial.daySort);
+  const [orderSort, setOrderSort] = useState(initial.orderSort);
+  // key null = halaman dari URL, dipakai sampai kriteria pertama kali dihitung
+  const [pageState, setPageState] = useState<{ key: string | null; page: number }>({ key: null, page: initial.page });
+  const [pageSize, setPageSize] = useState(initial.pageSize);
+  // Baris yang baru berhasil dimajukan statusnya: disorot sebentar
+  const [flashIds, setFlashIds] = useState<Set<string>>(() => new Set());
+  const flashTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [filterOpen, setFilterOpen] = useState(false);
   const [detail, setDetail] = useState<{ orderId: string; dayId: string | null } | null>(null);
   const [driverTarget, setDriverTarget] = useState<DriverTarget | null>(null);
@@ -127,9 +141,62 @@ export default function AdminOrdersScreen() {
   // Halaman disimpan bersama kriterianya: kriteria berubah → otomatis kembali ke halaman 1
   const criteriaKey = JSON.stringify(criteria);
   const selectionKey = JSON.stringify({ ...baseCriteria, isDays });
-  const page = pageState.key === criteriaKey ? pageState.page : 1;
+  if (pageState.key === null) setPageState({ key: criteriaKey, page: pageState.page });
+  const page = pageState.key === null || pageState.key === criteriaKey ? pageState.page : 1;
   const setPage = (update: (p: number) => number) => setPageState({ key: criteriaKey, page: update(page) });
   const params: AdminBoardParams = { ...criteria, page };
+
+  // Tulis status ke URL (tanpa menambah riwayat). Nilai bawaan dihapus agar URL tetap pendek.
+  const urlState = boardUrlParams({
+    view: isDays ? 'days' : 'orders',
+    basis,
+    from: range.from,
+    to: range.to,
+    tab,
+    sort,
+    search,
+    page,
+    pageSize,
+    filters,
+    today,
+  });
+  // null = hapus dari URL (JSON.stringify membuang undefined, padahal setParams butuh key-nya untuk menghapus)
+  const urlKey = JSON.stringify(urlState, (_k, v) => (v === undefined ? null : v));
+  useEffect(() => {
+    // Saat halaman dimuat langsung dari URL, navigator belum siap di render pertama: tunggu sampai siap
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const write = () => {
+      if (navRef.isReady()) {
+        const next = JSON.parse(urlKey) as Record<string, string | null>;
+        router.setParams(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v ?? undefined])));
+      }
+      else timer = setTimeout(write, 50);
+    };
+    write();
+    return () => clearTimeout(timer);
+  }, [navRef, router, urlKey]);
+
+  // Bersihkan timer sorotan saat layar ditutup
+  useEffect(() => {
+    const timers = flashTimers.current;
+    return () => timers.forEach((t) => clearTimeout(t));
+  }, []);
+  const flash = (orderDayId: string) => {
+    setFlashIds((prev) => new Set(prev).add(orderDayId));
+    const timers = flashTimers.current;
+    clearTimeout(timers.get(orderDayId));
+    timers.set(
+      orderDayId,
+      setTimeout(() => {
+        timers.delete(orderDayId);
+        setFlashIds((prev) => {
+          const next = new Set(prev);
+          next.delete(orderDayId);
+          return next;
+        });
+      }, 2500)
+    );
+  };
 
   const daysQuery = useAdminBoardDays(params, isDays);
   const ordersQuery = useAdminBoardOrders(params, !isDays);
@@ -313,6 +380,7 @@ export default function AdminOrdersScreen() {
     updateStatus.mutate(
       { orderDayId, statusCode: next },
       {
+        onSuccess: () => flash(orderDayId),
         onError: (error) => {
           if (getApiErrorCode(error) === 'DRIVER_NOT_ASSIGNED') {
             showAlert('Belum Ada Driver', 'Atur driver dulu sebelum memberangkatkan kiriman ini.', { tone: 'warning' });
@@ -376,6 +444,47 @@ export default function AdminOrdersScreen() {
 
   const muted = { color: theme.textSecondary };
   const strong = { color: theme.text };
+
+  /** Daftar kosong: pesan + jalan keluar sesuai penyebabnya (pencarian / filter / tab / periode). */
+  const renderEmpty = () => {
+    const narrowed = !!search || activeFilters > 0;
+    const allClear = tab === 'ATTENTION' && !narrowed;
+    const actions: { key: string; label: string; onPress: () => void }[] = [];
+    if (search) actions.push({ key: 'q', label: 'Hapus pencarian', onPress: () => setSearchInput('') });
+    if (activeFilters > 0) actions.push({ key: 'f', label: 'Reset filter', onPress: () => setFilters({ ...EMPTY_FILTERS }) });
+    if (!narrowed && tab !== 'ALL') actions.push({ key: 't', label: 'Lihat tab Semua', onPress: () => chooseTab('ALL') });
+    if (!narrowed && tab === 'ALL') {
+      actions.push({ key: 'p7', label: '7 hari terakhir', onPress: () => setRange({ from: addDaysKey(today, -6), to: today }) });
+      actions.push({ key: 'n7', label: '7 hari ke depan', onPress: () => setRange({ from: today, to: addDaysKey(today, 6) }) });
+    }
+    return (
+      <View style={styles.empty}>
+        {allClear ? <AdminIcon name="checkCircle" color={theme.success} size={28} /> : <AdminIcon name="search" color={theme.textSecondary} size={28} />}
+        <ThemedText style={[styles.emptyTitle, strong]}>
+          {allClear ? 'Tidak ada yang perlu ditindak' : narrowed ? 'Tidak ada yang cocok' : tab !== 'ALL' ? 'Tab ini kosong' : 'Belum ada pesanan di periode ini'}
+        </ThemedText>
+        <ThemedText style={[styles.small, muted]}>
+          {allClear
+            ? 'Semua pengiriman di periode ini sudah tertangani.'
+            : narrowed
+              ? 'Coba hapus pencarian atau kurangi filter.'
+              : tab !== 'ALL'
+                ? 'Tidak ada data dengan status ini di periode yang dipilih.'
+                : 'Coba lihat periode lain.'}
+        </ThemedText>
+        {actions.length > 0 ? (
+          <View style={styles.emptyActions}>
+            {actions.map((a) => (
+              <Pressable key={a.key} onPress={a.onPress} style={[styles.emptyBtn, clickable, { borderColor: theme.primary }]} accessibilityRole="button">
+                <ThemedText style={[styles.emptyBtnText, { color: theme.primary }]}>{a.label}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
   const outline = [styles.toolBtn, clickable, { borderColor: theme.border, backgroundColor: theme.card }];
 
   const tabButton = (t: { id: string; label: string }) => {
@@ -416,8 +525,9 @@ export default function AdminOrdersScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Tampilkan pesanan baru"
               >
+                <AdminIcon name="bell" color="#FFFFFF" size={15} />
                 <ThemedText style={styles.newPillText}>
-                  🔔 {[newOrders > 0 ? `${newOrders} pesanan baru` : null, newlyPaid > 0 ? `${newlyPaid} baru dibayar` : null]
+                  {[newOrders > 0 ? `${newOrders} pesanan baru` : null, newlyPaid > 0 ? `${newlyPaid} baru dibayar` : null]
                     .filter(Boolean)
                     .join(' · ')}{' '}
                   · Lihat
@@ -466,7 +576,7 @@ export default function AdminOrdersScreen() {
                       <ThemedText style={[styles.countText, { color: theme.primary }]}>{result?.tabCounts[activeMore.id] ?? 0}</ThemedText>
                     </View>
                   ) : null}
-                  <ThemedText style={[styles.tabText, muted]}>⌄</ThemedText>
+                  <AdminIcon name="chevronDown" color={theme.textSecondary} size={15} />
                 </MenuButton>
               ) : null}
             </View>
@@ -492,7 +602,7 @@ export default function AdminOrdersScreen() {
           {/* Cari, filter, urutkan, cetak, ekspor */}
           <View style={styles.toolbar}>
             <View style={[styles.searchBox, { borderColor: theme.border, backgroundColor: theme.card }]}>
-              <ThemedText style={[styles.searchIcon, muted]}>⌕</ThemedText>
+              <AdminIcon name="search" color={theme.textSecondary} size={17} />
               <TextInput
                 value={searchInput}
                 onChangeText={setSearchInput}
@@ -507,7 +617,8 @@ export default function AdminOrdersScreen() {
               accessibilityRole="button"
               accessibilityLabel="Buka filter"
             >
-              <ThemedText style={[styles.toolText, strong]}>☰ Filter</ThemedText>
+              <AdminIcon name="filter" color={theme.text} size={16} />
+              <ThemedText style={[styles.toolText, strong]}>Filter</ThemedText>
               {activeFilters > 0 ? (
                 <View style={[styles.filterBadge, { backgroundColor: theme.primary }]}>
                   <ThemedText style={styles.filterBadgeText}>{activeFilters}</ThemedText>
@@ -526,16 +637,19 @@ export default function AdminOrdersScreen() {
                 onPress: () => (isDays ? setDaySort(s.id) : setOrderSort(s.id)),
               }))}
             >
-              <ThemedText style={[styles.toolText, strong]} numberOfLines={1}>⇅ {sorts.find((s) => s.id === sort)?.label}</ThemedText>
-              <ThemedText style={[styles.toolText, muted]}>⌄</ThemedText>
+              <AdminIcon name="sort" color={theme.text} size={16} />
+              <ThemedText style={[styles.toolText, strong]} numberOfLines={1}>{sorts.find((s) => s.id === sort)?.label}</ThemedText>
+              <AdminIcon name="chevronDown" color={theme.textSecondary} size={15} />
             </MenuButton>
             {isDays && Platform.OS === 'web' ? (
               <Pressable onPress={runPrint} disabled={printing} style={[...outline, printing && styles.disabled]} accessibilityRole="button">
-                <ThemedText style={[styles.toolText, strong]}>{printing ? 'Menyiapkan…' : '🖨 Cetak'}</ThemedText>
+                <AdminIcon name="printer" color={theme.text} size={16} />
+                <ThemedText style={[styles.toolText, strong]}>{printing ? 'Menyiapkan…' : 'Cetak'}</ThemedText>
               </Pressable>
             ) : null}
             {canSeeOrders && Platform.OS === 'web' ? (
               <Pressable onPress={runExport} disabled={exporting} style={[...outline, exporting && styles.disabled]} accessibilityRole="button" accessibilityLabel={isDays ? 'Ekspor Excel per hari kirim' : 'Ekspor transaksi'}>
+                <AdminIcon name="download" color={theme.text} size={16} />
                 <ThemedText style={[styles.toolText, strong]}>{exporting ? 'Mengekspor…' : 'Ekspor'}</ThemedText>
               </Pressable>
             ) : null}
@@ -545,7 +659,8 @@ export default function AdminOrdersScreen() {
             <View style={styles.chips}>
               {chips.map((c) => (
                 <Pressable key={c.key} onPress={c.remove} style={[styles.chip, clickable, { backgroundColor: theme.backgroundElement }]} accessibilityLabel={`Hapus filter ${c.text}`}>
-                  <ThemedText style={[styles.small, strong]}>{c.text} ✕</ThemedText>
+                  <ThemedText style={[styles.small, strong]}>{c.text}</ThemedText>
+                  <AdminIcon name="x" color={theme.textSecondary} size={13} />
                 </Pressable>
               ))}
               <Pressable onPress={() => setFilters({ ...EMPTY_FILTERS })} style={clickable} accessibilityRole="button">
@@ -579,15 +694,8 @@ export default function AdminOrdersScreen() {
               <ThemedText style={[styles.small, muted]}>{getApiErrorMessage(active.error, 'Gagal memuat data.')} Ketuk untuk coba lagi.</ThemedText>
             </Pressable>
           ) : !result || result.items.length === 0 ? (
-            <View style={styles.empty}>
-              <ThemedText style={[styles.small, muted]}>
-                {tab === 'ATTENTION' && !search && activeFilters === 0
-                  ? 'Tidak ada yang perlu ditindak. 🎉'
-                  : search || activeFilters > 0 || tab !== 'ALL'
-                    ? 'Tidak ada data yang cocok dengan pencarian / filter ini.'
-                    : 'Belum ada pesanan di periode ini.'}
-              </ThemedText>
-            </View>
+            renderEmpty()
+          
           ) : isDays ? (
             <DayTable
               rows={daysQuery.data?.items ?? []}
@@ -597,6 +705,8 @@ export default function AdminOrdersScreen() {
               canAssignDriver={isManager}
               canMarkRefund={isManager}
               selection={canSelect ? { ids: new Set(selection.keys()), onToggle: toggleRow, onTogglePage: togglePage } : null}
+              flashIds={flashIds}
+              sort={{ value: daySort, onChange: setDaySort }}
               onOpen={(r) => setDetail({ orderId: r.orderId, dayId: r.orderDayId })}
               onAdvance={(r) => {
                 const next = nextDayStatus(r.dayStatus, r.fulfillmentType);
@@ -608,7 +718,11 @@ export default function AdminOrdersScreen() {
               }
             />
           ) : (
-            <OrderTable rows={ordersQuery.data?.items ?? []} onOpen={(r) => setDetail({ orderId: r.orderId, dayId: null })} />
+            <OrderTable
+              rows={ordersQuery.data?.items ?? []}
+              onOpen={(r) => setDetail({ orderId: r.orderId, dayId: null })}
+              sort={{ value: orderSort, onChange: setOrderSort }}
+            />
           )}
 
           {/* Paging */}
@@ -624,15 +738,16 @@ export default function AdminOrdersScreen() {
                 accessibilityLabel="Jumlah baris per halaman"
                 items={PAGE_SIZES.map((s) => ({ key: String(s), label: `${s} per halaman`, selected: s === pageSize, onPress: () => setPageSize(s) }))}
               >
-                <ThemedText style={[styles.small, muted]}>{pageSize} per halaman ⌄</ThemedText>
+                <ThemedText style={[styles.small, muted]}>{pageSize} per halaman</ThemedText>
+                <AdminIcon name="chevronDown" color={theme.textSecondary} size={14} />
               </MenuButton>
               <View style={styles.pageNav}>
                 <Pressable onPress={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} style={[styles.pageBtn, clickable, page <= 1 && styles.disabled]} accessibilityLabel="Halaman sebelumnya">
-                  <ThemedText style={strong}>‹</ThemedText>
+                  <AdminIcon name="chevronLeft" color={theme.text} size={18} />
                 </Pressable>
                 <ThemedText style={[styles.small, strong]}>{page} / {totalPages}</ThemedText>
                 <Pressable onPress={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} style={[styles.pageBtn, clickable, page >= totalPages && styles.disabled]} accessibilityLabel="Halaman berikutnya">
-                  <ThemedText style={strong}>›</ThemedText>
+                  <AdminIcon name="chevronRight" color={theme.text} size={18} />
                 </Pressable>
               </View>
             </View>
@@ -657,13 +772,14 @@ export default function AdminOrdersScreen() {
               active.refetch();
               activity.refetch();
             }}
-            style={clickable}
+            style={[styles.refreshBtn, clickable]}
             accessibilityRole="button"
             accessibilityLabel="Muat ulang daftar"
           >
             <ThemedText style={[styles.small, muted]}>
-              {active.isFetching ? 'Memperbarui…' : active.dataUpdatedAt ? `Terakhir diperbarui ${formatTime(new Date(active.dataUpdatedAt).toISOString())}` : 'Muat ulang'} ⟳
+              {active.isFetching ? 'Memperbarui…' : active.dataUpdatedAt ? `Terakhir diperbarui ${formatTime(new Date(active.dataUpdatedAt).toISOString())}` : 'Muat ulang'}
             </ThemedText>
+            <AdminIcon name="refresh" color={theme.textSecondary} size={14} />
           </Pressable>
         </View>
       </ScrollView>
@@ -719,7 +835,7 @@ export default function AdminOrdersScreen() {
 
       <ReasonModal
         visible={!!cancelTarget}
-        title={cancelTarget?.kind === 'order' ? '✕ Batalkan Pesanan' : '⚠ Batalkan Hari Kirim (Force Majeure)'}
+        title={cancelTarget?.kind === 'order' ? 'Batalkan Pesanan' : 'Batalkan Hari Kirim (Force Majeure)'}
         description={cancelTarget ? `${cancelTarget.label}. Jika sudah dibayar, refund dilakukan manual di luar sistem.` : undefined}
         confirmLabel="Batalkan"
         isSubmitting={cancelDay.isPending || cancelOrder.isPending || bulkCancel.isPending}
@@ -729,7 +845,7 @@ export default function AdminOrdersScreen() {
 
       <ReasonModal
         visible={!!refundTarget}
-        title="✓ Tandai Sudah Direfund"
+        title="Tandai Sudah Direfund"
         description={refundTarget ? `${refundTarget.label}. Pastikan dana sudah dikembalikan ke pelanggan di luar sistem.` : undefined}
         placeholder="Catatan (opsional), mis. Transfer BCA 14/11 ref 123"
         optional
@@ -753,38 +869,42 @@ const styles = StyleSheet.create({
   crumb: { fontSize: 11, fontWeight: '600', letterSpacing: 0.4 },
   title: { fontSize: 26, fontWeight: '700', marginTop: 6 },
   subtitle: { fontSize: 13, marginTop: 2 },
-  newPill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  newPillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  newPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  newPillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   listCard: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   tabsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderBottomWidth: 1 },
   tabs: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 14, borderBottomWidth: 2 },
   tabText: { fontSize: 14, fontWeight: '500' },
   count: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1, minWidth: 22, alignItems: 'center' },
-  countText: { fontSize: 12, fontWeight: '600' },
+  countText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   toggle: { flexDirection: 'row', borderRadius: 9, padding: 3 },
   toggleBtn: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 7 },
-  toggleText: { fontSize: 12, fontWeight: '600' },
+  toggleText: { fontSize: 13, fontWeight: '600' },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, flexWrap: 'wrap' },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minWidth: 280, flexBasis: 380, flexShrink: 1 },
-  searchIcon: { fontSize: 16 },
-  search: { flex: 1, paddingVertical: 9, fontSize: 13 },
-  toolBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 },
-  toolText: { fontSize: 13, fontWeight: '500' },
+  search: { flex: 1, paddingVertical: 10, fontSize: 14 },
+  toolBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 40 },
+  toolText: { fontSize: 14, fontWeight: '500' },
   sortBtn: { maxWidth: 240 },
   filterBadge: { borderRadius: 999, minWidth: 18, paddingHorizontal: 5, alignItems: 'center' },
   filterBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingBottom: 12, marginTop: -4 },
-  chip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   bulkWrap: { paddingHorizontal: 16, paddingBottom: 12 },
-  small: { fontSize: 12 },
+  small: { fontSize: 13 },
   bold: { fontWeight: '700' },
   loader: { marginVertical: 40 },
-  empty: { padding: 40, alignItems: 'center' },
+  empty: { padding: 40, alignItems: 'center', gap: 6 },
+  emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 4 },
+  emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
+  emptyBtn: { borderWidth: 1.5, borderRadius: 9, paddingHorizontal: 14, height: 36, justifyContent: 'center' },
+  emptyBtnText: { fontSize: 13, fontWeight: '700' },
   pager: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  pageSize: { paddingHorizontal: 6, paddingVertical: 4 },
+  pageSize: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 4 },
   pageNav: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pageBtn: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 },
+  pageBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   disabled: { opacity: 0.35 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  refreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

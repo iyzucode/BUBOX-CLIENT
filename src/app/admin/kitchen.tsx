@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { KitchenIcon, groupIconName, type KitchenIconName } from '@/components/kitchen/KitchenIcons';
+import { AdminIcon, groupIconName, type AdminIconName } from '@/components/ui/AdminIcon';
 import { KitchenDateNav, KitchenRecapList } from '@/components/kitchen/KitchenParts';
 import { ThemedText } from '@/components/themed-text';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -156,7 +156,7 @@ export default function KitchenScreen() {
   const danger = toneColors('danger', isDark);
   const warning = toneColors('warning', isDark);
 
-  const chip = (key: string, label: string, icon: KitchenIconName, sub: string | null, done: boolean) => {
+  const chip = (key: string, label: string, icon: AdminIconName, sub: string | null, done: boolean) => {
     const active = view === key;
     const color = active ? theme.primary : theme.text;
     return (
@@ -169,12 +169,12 @@ export default function KitchenScreen() {
         aria-selected={active}
       >
         <View style={styles.chipHead}>
-          <KitchenIcon name={icon} color={color} size={18} />
+          <AdminIcon name={icon} color={color} size={18} />
           <ThemedText style={[styles.chipText, { color }]} numberOfLines={1}>{label}</ThemedText>
         </View>
         {sub ? (
           <View style={styles.chipHead}>
-            {done ? <KitchenIcon name="checkCircle" color={success.text} size={14} /> : null}
+            {done ? <AdminIcon name="checkCircle" color={success.text} size={14} /> : null}
             <ThemedText style={[styles.chipSub, { color: done ? success.text : theme.textSecondary }]}>{sub}</ThemedText>
           </View>
         ) : null}
@@ -212,9 +212,9 @@ export default function KitchenScreen() {
           ]}
         >
           {p.cancelledAfterRelease ? (
-            <KitchenIcon name="x" color={danger.text} size={20} strokeWidth={3} />
+            <AdminIcon name="x" color={danger.text} size={20} strokeWidth={3} />
           ) : boxOn ? (
-            <KitchenIcon name="check" color="#FFFFFF" size={20} strokeWidth={3} />
+            <AdminIcon name="check" color="#FFFFFF" size={20} strokeWidth={3} />
           ) : null}
         </View>
         <View style={styles.flex}>
@@ -231,19 +231,19 @@ export default function KitchenScreen() {
           ))}
           {p.notes ? (
             <View style={[styles.note, { borderColor: theme.warning, backgroundColor: warning.bg }]}>
-              <KitchenIcon name="note" color={warning.text} size={18} />
+              <AdminIcon name="note" color={warning.text} size={18} />
               <ThemedText style={[styles.noteText, { color: warning.text }]}>{p.notes}</ThemedText>
             </View>
           ) : null}
           {p.isReady ? (
             <View style={styles.pkgStateRow}>
-              <KitchenIcon name="checkCircle" color={success.text} size={16} />
+              <AdminIcon name="checkCircle" color={success.text} size={16} />
               <ThemedText style={[styles.pkgState, { color: success.text }]}>Siap</ThemedText>
             </View>
           ) : null}
           {p.cancelledAfterRelease ? (
             <View style={styles.pkgStateRow}>
-              <KitchenIcon name="alert" color={danger.text} size={16} />
+              <AdminIcon name="alert" color={danger.text} size={16} />
               <ThemedText style={[styles.pkgState, { color: danger.text }]}>Dibatalkan admin setelah dirilis, jangan dikemas</ThemedText>
             </View>
           ) : null}
@@ -266,7 +266,7 @@ export default function KitchenScreen() {
         <View style={card}>
           <View style={styles.groupHead}>
             <View style={[styles.groupIconWrap, { backgroundColor: theme.backgroundElement }]}>
-              <KitchenIcon name={groupIconName(g.kind)} color={theme.text} size={26} />
+              <AdminIcon name={groupIconName(g.kind)} color={theme.text} size={26} />
             </View>
             <View style={styles.flex}>
               <ThemedText style={[styles.groupName, strong]}>{g.name}</ThemedText>
@@ -311,7 +311,7 @@ export default function KitchenScreen() {
           </View>
         ) : (
           <View style={[card, styles.allDone, { backgroundColor: success.bg, borderColor: success.bg }]}>
-            <KitchenIcon name="checkCircle" color={success.text} size={22} />
+            <AdminIcon name="checkCircle" color={success.text} size={22} />
             <ThemedText style={[styles.allDoneText, { color: success.text }]}>Semua paket kelompok ini sudah siap.</ThemedText>
           </View>
         )}
@@ -325,10 +325,10 @@ export default function KitchenScreen() {
               accessibilityState={{ expanded: showReady }}
               aria-expanded={showReady}
             >
-              <KitchenIcon name="checkCircle" color={success.text} size={20} />
+              <AdminIcon name="checkCircle" color={success.text} size={20} />
               <ThemedText style={[styles.readyToggleText, strong, styles.flex]}>Sudah siap ({ready.length})</ThemedText>
               <ThemedText style={[styles.small, muted]}>{showReady ? 'Sembunyikan' : 'Tampilkan'}</ThemedText>
-              <KitchenIcon name={showReady ? 'chevronUp' : 'chevronDown'} color={theme.textSecondary} size={18} />
+              <AdminIcon name={showReady ? 'chevronUp' : 'chevronDown'} color={theme.textSecondary} size={18} />
             </Pressable>
             {showReady ? <View style={styles.pkgList}>{ready.map((p) => renderPackage(g, p))}</View> : null}
           </>
@@ -342,14 +342,14 @@ export default function KitchenScreen() {
     return (
       <View style={[styles.alertBanner, { backgroundColor: danger.bg, borderColor: danger.text }]} accessibilityRole="alert" aria-live="polite">
         <View style={styles.alertHead}>
-          <KitchenIcon name="alert" color={danger.text} size={24} />
+          <AdminIcon name="alert" color={danger.text} size={24} />
           <ThemedText style={[styles.alertTitle, { color: danger.text }]}>
             {newlyCancelled.length} paket dibatalkan admin setelah dirilis, jangan dikemas
           </ThemedText>
         </View>
         {newlyCancelled.map(({ group: g, pkg: p }) => (
           <Pressable key={p.orderDayId} onPress={() => choose(g.key)} style={[styles.alertRow, clickable]} accessibilityRole="link">
-            <KitchenIcon name={groupIconName(g.kind)} color={danger.text} size={18} />
+            <AdminIcon name={groupIconName(g.kind)} color={danger.text} size={18} />
             <ThemedText style={[styles.alertRowText, { color: danger.text }]}>
               {p.recipientName} · {shortOrderNumber(p.orderNumber)} · {g.name}
             </ThemedText>
@@ -374,7 +374,7 @@ export default function KitchenScreen() {
     if (!data.released) {
       return (
         <View style={[card, styles.emptyCard]}>
-          <KitchenIcon name="lock" color={theme.textSecondary} size={36} />
+          <AdminIcon name="lock" color={theme.textSecondary} size={36} />
           <ThemedText style={[styles.emptyTitle, strong]}>Belum dirilis admin</ThemedText>
           <ThemedText style={[styles.body, muted, styles.center]}>
             Daftar masak {formatLongDate(date)} akan muncul di sini setelah admin memvalidasi dan merilisnya.
@@ -413,7 +413,7 @@ export default function KitchenScreen() {
         ) : (
           <View style={card}>
             <View style={styles.cardTitleRow}>
-              <KitchenIcon name="pot" color={theme.text} size={22} />
+              <AdminIcon name="pot" color={theme.text} size={22} />
               <ThemedText style={[styles.cardTitle, strong]}>Total yang dimasak</ThemedText>
             </View>
             <KitchenRecapList recap={data.recap} categories={categories} large />
@@ -438,7 +438,7 @@ export default function KitchenScreen() {
         <View style={styles.footer}>
           {screenAwake ? (
             <View style={styles.footerItem}>
-              <KitchenIcon name="sun" color={theme.textSecondary} size={14} />
+              <AdminIcon name="sun" color={theme.textSecondary} size={14} />
               <ThemedText style={[styles.small, muted]}>Layar dijaga tetap menyala</ThemedText>
             </View>
           ) : null}

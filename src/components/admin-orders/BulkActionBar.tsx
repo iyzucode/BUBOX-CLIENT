@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import type { BulkTargets } from '@/features/order/adminBoardUtils';
 import { useTheme } from '@/hooks/use-theme';
 import type { OrderDayStatusCode } from '@/types/order';
@@ -81,7 +82,8 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
       ) : null}
 
       <Pressable onPress={onClear} style={[styles.clear, clickable]} accessibilityRole="button" accessibilityLabel="Batal pilih">
-        <ThemedText style={[styles.btnText, { color: theme.primary }]}>Batal pilih ✕</ThemedText>
+        <ThemedText style={[styles.btnText, { color: theme.primary }]}>Batal pilih</ThemedText>
+        <AdminIcon name="x" color={theme.primary} size={14} />
       </Pressable>
     </View>
   );
@@ -103,6 +105,6 @@ const styles = StyleSheet.create({
   btn: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 6 },
   btnText: { fontSize: 12, fontWeight: '700' },
   hint: { fontSize: 11 },
-  clear: { paddingHorizontal: 6, paddingVertical: 4 },
+  clear: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 4 },
   disabled: { opacity: 0.5 },
 });

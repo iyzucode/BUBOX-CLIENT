@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { KitchenIcon } from '@/components/kitchen/KitchenIcons';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { ThemedText } from '@/components/themed-text';
 import { addDaysKey } from '@/features/order/adminBoardUtils';
 import { toDateKey } from '@/features/order/dateUtils';
@@ -43,16 +43,16 @@ export const KitchenDateNav: React.FC<{ date: string; onChange: (date: string) =
       {preset(tomorrow, 'Besok')}
       <View style={[styles.nav, { borderColor: theme.border, backgroundColor: theme.card }]}>
         <Pressable onPress={() => onChange(addDaysKey(date, -1))} style={[styles.navBtn, clickable]} accessibilityRole="button" accessibilityLabel="Hari sebelumnya">
-          <KitchenIcon name="chevronLeft" color={theme.text} size={22} />
+          <AdminIcon name="chevronLeft" color={theme.text} size={22} />
         </Pressable>
         <View style={styles.navCenter}>
-          <KitchenIcon name="calendar" color={theme.textSecondary} size={18} />
+          <AdminIcon name="calendar" color={theme.textSecondary} size={18} />
           <ThemedText style={[styles.navLabel, { color: theme.text }]} numberOfLines={1}>
             {formatLongDate(date)}
           </ThemedText>
         </View>
         <Pressable onPress={() => onChange(addDaysKey(date, 1))} style={[styles.navBtn, clickable]} accessibilityRole="button" accessibilityLabel="Hari berikutnya">
-          <KitchenIcon name="chevronRight" color={theme.text} size={22} />
+          <AdminIcon name="chevronRight" color={theme.text} size={22} />
         </Pressable>
       </View>
     </View>

@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-
 
 import { ThemedText } from '@/components/themed-text';
 import { StatusBadge } from '@/components/order/StatusBadge';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { useThemeContext } from '@/context/ThemeContext';
 import { NEXT_DAY_ACTION, orderAction, paymentSummary, shortOrderNumber } from '@/features/order/adminBoardUtils';
 import { formatDateRange, formatRupiah, formatShortDate, nextDayStatus, toneColors } from '@/features/order/orderStatus';
@@ -10,6 +11,39 @@ import { useTheme } from '@/hooks/use-theme';
 import type { AdminDayRow, AdminOrderRow } from '@/types/adminOrders';
 
 const clickable = Platform.select({ web: { cursor: 'pointer' as const } }) ?? {};
+
+/** Urutan aktif + pengubahnya, untuk judul kolom yang bisa diklik. */
+export interface TableSort {
+  value: string;
+  onChange: (id: string) => void;
+}
+
+/** Arah panah: urutan berakhiran _DESC = turun, selain itu naik. */
+const arrowFor = (id: string) => (id.endsWith('_DESC') ? 'sortDown' : 'sortUp');
+
+/**
+ * Judul kolom yang bisa diurutkan: klik pertama = urutan utama kolom (first), klik lagi = kebalikannya (second).
+ * Panah arah tampil hanya pada kolom yang sedang dipakai mengurutkan.
+ */
+const SortHeader: React.FC<{ label: string; first: string; second: string; sort: TableSort | undefined; style: object }> = ({
+  label, first, second, sort, style,
+}) => {
+  const theme = useTheme();
+  if (!sort) return <ThemedText style={[styles.head, style, { color: theme.textSecondary }]}>{label}</ThemedText>;
+  const active = sort.value === first || sort.value === second;
+  const color = active ? theme.text : theme.textSecondary;
+  return (
+    <Pressable
+      onPress={() => sort.onChange(sort.value === first ? second : first)}
+      style={[style, styles.sortHead, clickable]}
+      accessibilityRole="button"
+      accessibilityLabel={`Urutkan menurut ${label}`}
+    >
+      <ThemedText style={[styles.head, active && styles.headActive, { color }]}>{label}</ThemedText>
+      <AdminIcon name={active ? arrowFor(sort.value) : 'sort'} color={color} size={13} />
+    </Pressable>
+  );
+};
 
 // ==========================================
 // Per hari kirim
@@ -24,6 +58,10 @@ interface DayTableProps {
   canAssignDriver: boolean;
   /** Admin: tandai refund manual selesai. */
   canMarkRefund: boolean;
+  /** Baris yang baru saja berhasil diperbarui (disorot sebentar). */
+  flashIds?: Set<string>;
+  /** Judul kolom yang bisa diklik untuk mengurutkan. */
+  sort?: TableSort;
   /** Kolom centang untuk aksi massal (null = tanpa centang). */
   selection: { ids: Set<string>; onToggle: (row: AdminDayRow) => void; onTogglePage: (rows: AdminDayRow[], select: boolean) => void } | null;
   onOpen: (row: AdminDayRow) => void;
@@ -52,8 +90,10 @@ function dayAction(
 }
 
 export const DayTable: React.FC<DayTableProps> = (props) => {
-  const { rows, showDate, busyDayId, selection, onOpen } = props;
+  const { rows, showDate, busyDayId, selection, onOpen, flashIds, sort } = props;
   const theme = useTheme();
+  const { isDark } = useThemeContext();
+  const success = toneColors('success', isDark);
   const muted = { color: theme.textSecondary };
   const strong = { color: theme.text };
   const pageSelected = !!selection && rows.length > 0 && rows.every((r) => selection.ids.has(r.orderDayId));
@@ -70,9 +110,9 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
             onPress={() => selection.onTogglePage(rows, !pageSelected)}
           />
         ) : null}
-        <ThemedText style={[styles.head, styles.colOrder, muted]}>Pelanggan / pesanan</ThemedText>
+        <SortHeader label="Pelanggan / pesanan" first="CUSTOMER" second="CUSTOMER_DESC" sort={sort} style={styles.colOrder} />
         <ThemedText style={[styles.head, styles.colMenu, muted]}>Menu & porsi</ThemedText>
-        <ThemedText style={[styles.head, styles.colPlace, muted]}>Pengantaran</ThemedText>
+        <SortHeader label="Tanggal & pengantaran" first="DATE_ASC" second="DATE_DESC" sort={sort} style={styles.colPlace} />
         <ThemedText style={[styles.head, styles.colStatus, muted]}>Status</ThemedText>
         <ThemedText style={[styles.head, styles.colAction, muted]}>Tindakan</ThemedText>
         <View style={styles.colChevron} />
@@ -83,6 +123,7 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
         const busy = busyDayId === row.orderDayId;
         const isDelivery = row.fulfillmentType === 'DELIVERY';
         const checked = !!selection?.ids.has(row.orderDayId);
+        const flashed = !!flashIds?.has(row.orderDayId);
 
         return (
           <Pressable
@@ -93,6 +134,7 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
               clickable,
               { borderColor: theme.border },
               checked && { backgroundColor: theme.primaryLight },
+              flashed && { backgroundColor: success.bg },
               pressed && { opacity: 0.85 },
             ]}
             // Tanpa role "button": di web baris berisi tombol aksi, dan <button> tidak boleh bersarang
@@ -105,7 +147,6 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
               <ThemedText style={[styles.name, strong]} numberOfLines={1}>{row.customerName}</ThemedText>
               <ThemedText style={[styles.sub, muted]} numberOfLines={1}>
                 {shortOrderNumber(row.orderNumber)} · Hari {row.dayIndex} dari {row.dayCount}
-                {showDate ? ` · ${formatShortDate(row.deliveryDate)}` : ''}
               </ThemedText>
             </View>
 
@@ -118,7 +159,10 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
             </View>
 
             <View style={styles.colPlace}>
-              <ThemedText style={[styles.cell, strong]} numberOfLines={1}>{isDelivery ? 'Pesan Antar' : 'Ambil Sendiri'}</ThemedText>
+              <ThemedText style={[styles.cell, strong]} numberOfLines={1}>
+                {showDate ? `${formatShortDate(row.deliveryDate)} · ` : ''}
+                {isDelivery ? 'Pesan Antar' : 'Ambil Sendiri'}
+              </ThemedText>
               <ThemedText style={[styles.sub, muted]} numberOfLines={1}>
                 {isDelivery ? row.zoneName ?? 'Belum ada zona' : row.outletName ?? '-'}
               </ThemedText>
@@ -126,29 +170,36 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
 
             <View style={styles.colStatus}>
               {row.orderStatus === 'AWAITING_PAYMENT' ? (
-                <StatusBadge kind="order" status="AWAITING_PAYMENT" size="sm" />
+                <StatusBadge kind="order" status="AWAITING_PAYMENT" size="sm" showIcon={false} />
               ) : (
-                <StatusBadge kind="day" status={row.dayStatus} size="sm" />
+                <StatusBadge kind="day" status={row.dayStatus} size="sm" showIcon={false} />
               )}
             </View>
 
             <View style={styles.colAction}>
               {busy ? (
                 <ActivityIndicator size="small" color={theme.primary} />
+              ) : flashed ? (
+                <View style={styles.flashTag}>
+                  <AdminIcon name="checkCircle" color={success.text} size={16} />
+                  <ThemedText style={[styles.actionText, { color: success.text }]}>Diperbarui</ThemedText>
+                </View>
               ) : action ? (
                 <Pressable
                   onPress={(e) => {
                     e.stopPropagation?.();
                     action.onPress();
                   }}
-                  style={[styles.actionLink, clickable]}
+                  style={[styles.actionBtn, clickable, { borderColor: theme.primary, backgroundColor: theme.card }]}
                   accessibilityRole="button"
                 >
-                  <ThemedText style={[styles.actionText, { color: theme.primary }]}>{action.label}</ThemedText>
+                  <ThemedText style={[styles.actionText, { color: theme.primary }]} numberOfLines={1}>{action.label}</ThemedText>
                 </Pressable>
               ) : null}
             </View>
-            <ThemedText style={[styles.colChevron, styles.chevron, muted]}>›</ThemedText>
+            <View style={styles.colChevron}>
+              <AdminIcon name="chevronRight" color={theme.textSecondary} size={16} />
+            </View>
           </Pressable>
         );
       })}
@@ -160,7 +211,7 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
 // Per pesanan
 // ==========================================
 
-export const OrderTable: React.FC<{ rows: AdminOrderRow[]; onOpen: (row: AdminOrderRow) => void }> = ({ rows, onOpen }) => {
+export const OrderTable: React.FC<{ rows: AdminOrderRow[]; onOpen: (row: AdminOrderRow) => void; sort?: TableSort }> = ({ rows, onOpen, sort }) => {
   const theme = useTheme();
   const { isDark } = useThemeContext();
   const muted = { color: theme.textSecondary };
@@ -169,10 +220,10 @@ export const OrderTable: React.FC<{ rows: AdminOrderRow[]; onOpen: (row: AdminOr
   return (
     <View>
       <View style={[styles.headRow, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-        <ThemedText style={[styles.head, styles.colOrder, muted]}>Pelanggan / pesanan</ThemedText>
-        <ThemedText style={[styles.head, styles.colMenu, muted]}>Periode & progres</ThemedText>
+        <SortHeader label="Pelanggan / pesanan" first="CUSTOMER" second="CUSTOMER_DESC" sort={sort} style={styles.colOrder} />
+        <SortHeader label="Periode & progres" first="DATE_ASC" second="DATE_DESC" sort={sort} style={styles.colMenu} />
         <ThemedText style={[styles.head, styles.colPay, muted]}>Pembayaran</ThemedText>
-        <ThemedText style={[styles.head, styles.colTotal, muted]}>Total</ThemedText>
+        <SortHeader label="Total" first="TOTAL_DESC" second="TOTAL_ASC" sort={sort} style={styles.colTotal} />
         <ThemedText style={[styles.head, styles.colStatus, muted]}>Status</ThemedText>
         <ThemedText style={[styles.head, styles.colAction, muted]}>Tindakan</ThemedText>
         <View style={styles.colChevron} />
@@ -218,17 +269,19 @@ export const OrderTable: React.FC<{ rows: AdminOrderRow[]; onOpen: (row: AdminOr
             </View>
 
             <View style={styles.colTotal}>
-              <ThemedText style={[styles.cell, strong]}>{formatRupiah(row.grandTotal)}</ThemedText>
+              <ThemedText style={[styles.cell, styles.num, strong]}>{formatRupiah(row.grandTotal)}</ThemedText>
             </View>
 
             <View style={styles.colStatus}>
-              <StatusBadge kind="order" status={row.orderStatus} size="sm" />
+              <StatusBadge kind="order" status={row.orderStatus} size="sm" showIcon={false} />
             </View>
 
             <View style={styles.colAction}>
               {act.emphasis ? <ThemedText style={[styles.actionText, { color: theme.primary }]}>{act.label}</ThemedText> : null}
             </View>
-            <ThemedText style={[styles.colChevron, styles.chevron, muted]}>›</ThemedText>
+            <View style={styles.colChevron}>
+              <AdminIcon name="chevronRight" color={theme.textSecondary} size={16} />
+            </View>
           </Pressable>
         );
       })}
@@ -259,7 +312,7 @@ const CheckBox: React.FC<{ checked: boolean; mixed?: boolean; label: string; onP
       accessibilityLabel={label}
     >
       <View style={[styles.box, { borderColor: on ? theme.primary : theme.border, backgroundColor: on ? theme.primary : theme.card }]}>
-        {on ? <ThemedText style={styles.tick}>{mixed ? '–' : '✓'}</ThemedText> : null}
+        {on ? (mixed ? <View style={styles.mixedBar} /> : <AdminIcon name="check" color="#FFFFFF" size={13} strokeWidth={3} />) : null}
       </View>
     </Pressable>
   );
@@ -267,7 +320,10 @@ const CheckBox: React.FC<{ checked: boolean; mixed?: boolean; label: string; onP
 
 const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1 },
-  head: { fontSize: 12, fontWeight: '500' },
+  head: { fontSize: 13, fontWeight: '500' },
+  headActive: { fontWeight: '700' },
+  sortHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  num: { fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   colOrder: { flex: 1.3, gap: 3, minWidth: 0 },
   colMenu: { flex: 1.5, gap: 3, minWidth: 0 },
@@ -275,17 +331,17 @@ const styles = StyleSheet.create({
   colPay: { flex: 1.1, gap: 3, minWidth: 0 },
   colTotal: { flex: 0.8, minWidth: 0 },
   colStatus: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
-  colAction: { width: 120, alignItems: 'flex-start' },
-  colChevron: { width: 14 },
-  chevron: { fontSize: 18, textAlign: 'center' },
-  name: { fontSize: 14, fontWeight: '600' },
-  cell: { fontSize: 13, fontWeight: '500' },
-  sub: { fontSize: 12 },
-  actionLink: { paddingVertical: 4 },
-  actionText: { fontSize: 13, fontWeight: '600' },
+  colAction: { width: 140, alignItems: 'flex-start' },
+  colChevron: { width: 16, alignItems: 'center' },
+  name: { fontSize: 15, fontWeight: '600' },
+  cell: { fontSize: 14, fontWeight: '500' },
+  sub: { fontSize: 13 },
+  actionBtn: { borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 12, height: 32, justifyContent: 'center', maxWidth: 140 },
+  flashTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  actionText: { fontSize: 13, fontWeight: '700' },
   progressTrack: { height: 4, borderRadius: 2, overflow: 'hidden', marginTop: 3 },
   progressFill: { height: 4, borderRadius: 2 },
   checkCell: { width: 20, alignItems: 'center', justifyContent: 'center' },
   box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tick: { color: '#FFFFFF', fontSize: 11, lineHeight: 13, fontWeight: '800' },
+  mixedBar: { width: 9, height: 2, borderRadius: 1, backgroundColor: '#FFFFFF' },
 });

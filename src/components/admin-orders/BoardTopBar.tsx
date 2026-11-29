@@ -3,6 +3,7 @@ import { Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-n
 
 import { MenuButton } from '@/components/admin-orders/MenuButton';
 import { ThemedText } from '@/components/themed-text';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { addDaysKey, daysBetween } from '@/features/order/adminBoardUtils';
 import { toDateKey } from '@/features/order/dateUtils';
 import { formatDateRange, formatShortDate } from '@/features/order/orderStatus';
@@ -19,18 +20,35 @@ interface BoardTopBarProps {
 
 const MAX_RANGE_DAYS = 93;
 
+/** yyyy-MM-dd hari pertama & terakhir bulan dari dateKey, digeser offset bulan (0 = bulan ini, -1 = bulan lalu). */
+function monthRange(dateKey: string, offset: number): { from: string; to: string } {
+  const [y, m] = dateKey.split('-').map(Number);
+  const first = new Date(y, m - 1 + offset, 1);
+  const last = new Date(y, m + offset, 0);
+  return { from: toDateKey(first), to: toDateKey(last) };
+}
+
 /** Kontrol periode di header: acuan tanggal (dropdown) + periode (pilihan cepat di menu, tombol geser ‹ ›). */
 export const BoardTopBar: React.FC<BoardTopBarProps> = ({ basis, onBasisChange, from, to, onRangeChange }) => {
   const theme = useTheme();
   const [rangeOpen, setRangeOpen] = useState(false);
   const today = toDateKey(new Date());
   const tomorrow = addDaysKey(today, 1);
+  const yesterday = addDaysKey(today, -1);
+  const thisMonth = monthRange(today, 0);
+  const lastMonth = monthRange(today, -1);
+  const isRange = (f: string, t: string) => from === f && to === t;
   const length = daysBetween(from, to) + 1;
 
   // Geser periode sepanjang panjang periode saat ini (1 hari / 7 hari / rentang)
   const shift = (dir: 1 | -1) => onRangeChange(addDaysKey(from, dir * length), addDaysKey(to, dir * length));
   const label = from === to ? formatShortDate(from) : formatDateRange(from, to);
-  const hint = from === to ? (from === today ? 'Hari ini' : from === tomorrow ? 'Besok' : '1 hari') : `${length} hari`;
+  const hint =
+    from === to
+      ? from === today ? 'Hari ini' : from === tomorrow ? 'Besok' : from === yesterday ? 'Kemarin' : '1 hari'
+      : isRange(thisMonth.from, thisMonth.to) ? 'Bulan ini'
+      : isRange(lastMonth.from, lastMonth.to) ? 'Bulan lalu'
+      : `${length} hari`;
   const box = [styles.box, { backgroundColor: theme.card, borderColor: theme.border }];
 
   return (
@@ -46,30 +64,34 @@ export const BoardTopBar: React.FC<BoardTopBarProps> = ({ basis, onBasisChange, 
         }))}
       >
         <ThemedText style={[styles.text, styles.flex, { color: theme.text }]}>{basis === 'DELIVERY' ? 'Tanggal kirim' : 'Tanggal pesan'}</ThemedText>
-        <ThemedText style={[styles.chevron, { color: theme.textSecondary }]}>⌄</ThemedText>
+        <AdminIcon name="chevronDown" color={theme.textSecondary} size={16} />
       </MenuButton>
 
       <View style={[box, styles.periodBox]}>
         <MenuButton
           style={styles.periodBtn}
           accessibilityLabel="Pilih periode"
-          menuWidth={200}
+          menuWidth={220}
           items={[
-            { key: 'today', label: 'Hari ini', selected: from === today && to === today, onPress: () => onRangeChange(today, today) },
-            { key: 'tomorrow', label: 'Besok', selected: from === tomorrow && to === tomorrow, onPress: () => onRangeChange(tomorrow, tomorrow) },
-            { key: 'week', label: '7 hari ke depan', selected: from === today && to === addDaysKey(today, 6), onPress: () => onRangeChange(today, addDaysKey(today, 6)) },
+            { key: 'today', label: 'Hari ini', selected: isRange(today, today), onPress: () => onRangeChange(today, today) },
+            { key: 'tomorrow', label: 'Besok', selected: isRange(tomorrow, tomorrow), onPress: () => onRangeChange(tomorrow, tomorrow) },
+            { key: 'yesterday', label: 'Kemarin', selected: isRange(yesterday, yesterday), onPress: () => onRangeChange(yesterday, yesterday) },
+            { key: 'next7', label: '7 hari ke depan', selected: isRange(today, addDaysKey(today, 6)), onPress: () => onRangeChange(today, addDaysKey(today, 6)) },
+            { key: 'last7', label: '7 hari terakhir', selected: isRange(addDaysKey(today, -6), today), onPress: () => onRangeChange(addDaysKey(today, -6), today) },
+            { key: 'thisMonth', label: 'Bulan ini', selected: isRange(thisMonth.from, thisMonth.to), onPress: () => onRangeChange(thisMonth.from, thisMonth.to) },
+            { key: 'lastMonth', label: 'Bulan lalu', selected: isRange(lastMonth.from, lastMonth.to), onPress: () => onRangeChange(lastMonth.from, lastMonth.to) },
             { key: 'range', label: 'Pilih rentang…', onPress: () => setRangeOpen(true) },
           ]}
         >
-          <ThemedText style={[styles.icon, { color: theme.textSecondary }]}>📅</ThemedText>
+          <AdminIcon name="calendar" color={theme.textSecondary} size={16} />
           <ThemedText style={[styles.text, styles.bold, { color: theme.text }]} numberOfLines={1}>{label}</ThemedText>
           <ThemedText style={[styles.hint, { color: theme.textSecondary }]}>{hint}</ThemedText>
         </MenuButton>
         <Pressable onPress={() => shift(-1)} style={[styles.navBtn, clickable]} accessibilityRole="button" accessibilityLabel="Periode sebelumnya">
-          <ThemedText style={[styles.nav, { color: theme.text }]}>‹</ThemedText>
+          <AdminIcon name="chevronLeft" color={theme.text} size={18} />
         </Pressable>
         <Pressable onPress={() => shift(1)} style={[styles.navBtn, clickable]} accessibilityRole="button" accessibilityLabel="Periode berikutnya">
-          <ThemedText style={[styles.nav, { color: theme.text }]}>›</ThemedText>
+          <AdminIcon name="chevronRight" color={theme.text} size={18} />
         </Pressable>
       </View>
 
@@ -170,20 +192,17 @@ const styles = StyleSheet.create({
   basisBox: { width: 170, paddingHorizontal: 12, gap: 6 },
   periodBox: { paddingLeft: 4, paddingRight: 4 },
   periodBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 8, minWidth: 220 },
-  icon: { fontSize: 13 },
-  text: { fontSize: 13 },
+  text: { fontSize: 14 },
   bold: { fontWeight: '600' },
-  hint: { fontSize: 12, marginLeft: 'auto', paddingLeft: 16 },
-  chevron: { fontSize: 14, marginTop: -6 },
-  navBtn: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8 },
-  nav: { fontSize: 16 },
+  hint: { fontSize: 13, marginLeft: 'auto', paddingLeft: 16 },
+  navBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   caption: { fontSize: 10, fontWeight: '700', letterSpacing: 0.4 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   modal: { width: '100%', maxWidth: 420, borderWidth: 1, borderRadius: 16, padding: 18, gap: 12 },
   modalTitle: { fontSize: 16, fontWeight: '700' },
   dateField: { flex: 1, gap: 4 },
   textInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
-  small: { fontSize: 12 },
+  small: { fontSize: 13 },
   segText: { fontSize: 13, fontWeight: '600' },
   modalBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center', ...clickable },
 });

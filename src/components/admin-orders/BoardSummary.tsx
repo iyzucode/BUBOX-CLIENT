@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { useThemeContext } from '@/context/ThemeContext';
 import { formatRupiah, toneColors } from '@/features/order/orderStatus';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,12 +15,20 @@ const clickable = Platform.select({ web: { cursor: 'pointer' as const } }) ?? {}
 // Kartu ringkasan
 // ==========================================
 
-/** Empat angka utama sesuai daftar yang tampil (filter & tab aktif). */
+/**
+ * Empat angka utama untuk periode, filter & pencarian aktif (tidak berubah saat pindah tab).
+ * Pengiriman / pesanan & porsi hanya yang aktif; yang batal / kedaluwarsa disebut terpisah.
+ */
 export const BoardSummary: React.FC<{ view: BoardView; summary: AdminBoardSummary | undefined }> = ({ view, summary }) => {
   const theme = useTheme();
-  const cards = [
-    { label: view === 'days' ? 'Pengiriman' : 'Pesanan', value: String(summary?.rows ?? 0) },
-    { label: 'Total porsi', value: String(summary?.portions ?? 0) },
+  const cancelled = summary?.cancelled ?? 0;
+  const cards: { label: string; value: string; note?: string }[] = [
+    {
+      label: view === 'days' ? 'Pengiriman aktif' : 'Pesanan aktif',
+      value: String(summary?.rows ?? 0),
+      note: cancelled > 0 ? `+ ${cancelled} batal / kedaluwarsa` : undefined,
+    },
+    { label: 'Total porsi', value: String(summary?.portions ?? 0), note: 'Tanpa yang batal' },
     { label: 'Omzet lunas', value: formatRupiah(summary?.paidRevenue ?? 0) },
     { label: 'Menunggu bayar', value: String(summary?.awaitingPayment ?? 0) },
   ];
@@ -30,6 +39,7 @@ export const BoardSummary: React.FC<{ view: BoardView; summary: AdminBoardSummar
         <View key={c.label} style={[styles.card, i > 0 && { borderLeftWidth: 1, borderLeftColor: theme.border }]}>
           <ThemedText style={[styles.cardLabel, { color: theme.textSecondary }]}>{c.label}</ThemedText>
           <ThemedText style={[styles.cardValue, { color: theme.text }]} numberOfLines={1}>{c.value}</ThemedText>
+          {c.note ? <ThemedText style={[styles.cardNote, { color: theme.textSecondary }]} numberOfLines={1}>{c.note}</ThemedText> : null}
         </View>
       ))}
     </View>
@@ -81,7 +91,7 @@ export const AttentionBanner: React.FC<AttentionBannerProps> = ({
 
   return (
     <View style={[styles.banner, { backgroundColor: tone.bg, borderColor: tone.bg }]} accessibilityRole="alert">
-      <ThemedText style={[styles.bannerIcon, { color: tone.text }]}>⚠</ThemedText>
+      <AdminIcon name="alert" color={tone.text} size={22} />
       <View style={styles.bannerText}>
         <ThemedText style={[styles.bannerTitle, { color: tone.text }]}>{parts.join(' · ')}.</ThemedText>
         <ThemedText style={[styles.bannerHint, { color: tone.text }]}>
@@ -145,12 +155,13 @@ export const KitchenRecap: React.FC<{
   return (
     <View style={[styles.recap, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <Pressable onPress={toggleOpen} style={[styles.recapHead, clickable]} accessibilityRole="button" accessibilityState={{ expanded: open }}>
-        <ThemedText style={styles.recapIcon}>🍳</ThemedText>
+        <AdminIcon name="pot" color={theme.text} size={20} />
         <View style={styles.flex}>
           <ThemedText style={[styles.recapTitle, { color: theme.text }]}>Rekap dapur</ThemedText>
           <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{total} porsi · Pesanan lunas & tidak batal</ThemedText>
         </View>
-        <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{open ? 'Tutup rincian menu ⌃' : 'Lihat rincian menu ⌄'}</ThemedText>
+        <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{open ? 'Tutup rincian menu' : 'Lihat rincian menu'}</ThemedText>
+        <AdminIcon name={open ? 'chevronUp' : 'chevronDown'} color={theme.textSecondary} size={16} />
       </Pressable>
       {open ? (
         production.length === 0 ? (
@@ -185,23 +196,22 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   cards: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, paddingVertical: 14 },
   card: { flex: 1, paddingHorizontal: 16, gap: 4 },
-  cardLabel: { fontSize: 12 },
-  cardValue: { fontSize: 22, fontWeight: '700' },
+  cardLabel: { fontSize: 13 },
+  cardValue: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  cardNote: { fontSize: 12 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
-  bannerIcon: { fontSize: 16 },
   bannerText: { flex: 1, gap: 1 },
-  bannerTitle: { fontSize: 13, fontWeight: '700' },
-  bannerHint: { fontSize: 12, opacity: 0.85 },
+  bannerTitle: { fontSize: 14, fontWeight: '700' },
+  bannerHint: { fontSize: 13, opacity: 0.85 },
   bannerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
-  bannerBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
-  bannerBtnText: { fontSize: 12, fontWeight: '700' },
+  bannerBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, height: 36, justifyContent: 'center' },
+  bannerBtnText: { fontSize: 13, fontWeight: '700' },
   recap: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   recapHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  recapIcon: { fontSize: 16 },
   recapTitle: { fontSize: 14, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  chipText: { fontSize: 12, fontWeight: '500' },
-  chipQty: { fontSize: 12, fontWeight: '800' },
-  small: { fontSize: 12 },
+  chipText: { fontSize: 13, fontWeight: '500' },
+  chipQty: { fontSize: 13, fontWeight: '800' },
+  small: { fontSize: 13 },
 });
