@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Image,
+  LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
@@ -20,41 +21,53 @@ import { useThemeContext } from '@/context/ThemeContext';
 import { useAuthStore } from '@/store/useAuthStore';
 import { ProfileBottomSheetModal } from '@/components/profile/ProfileBottomSheetModal';
 
-// Asset Hero Image
+// Foto hero: di web disajikan dari /public agar <img> sudah ada di HTML statis (tampil sebelum JS siap);
+// di aplikasi native memakai aset bundel.
+const HERO_IMAGE_WEB = '/images/home-hero.jpg';
 const babyHeroImage = require('@/assets/images/baby-hero.jpg');
 
-const HEADER_MIN_HEIGHT = 270;
+/** Tinggi hero saat tergulir (tetap menempel di atas): cukup untuk tombol atas + LUANNA + tombol Pesan. */
+const HERO_MIN_HEIGHT = 196;
+/** Slogan disembunyikan saat sisa tinggi hero tinggal sebanyak ini di atas HERO_MIN_HEIGHT (hampir menyusut penuh). */
+const SLOGAN_HIDE_BEFORE = 90;
+/** Tinggi hero penuh di web: ±82% tinggi layar, dibatasi 640–760px. Murni CSS, tidak menunggu JS. */
+const HERO_HEIGHT_WEB = 'clamp(640px, 82vh, 760px)';
 
+/**
+ * Beranda. Hero adalah bagian pertama dari daftar yang digulir dan "menempel" (position: sticky)
+ * dengan top negatif: saat digulir hero bergeser ke atas sampai tersisa HERO_MIN_HEIGHT, lalu diam
+ * sementara konten di bawahnya lanjut tergulir. Semua dikerjakan CSS sehingga halaman langsung bisa
+ * digulir sejak HTML statis tampil (sebelum JavaScript selesai dimuat) dan tanpa re-render per scroll.
+ */
 export default function HomeScreen() {
   const router = useRouter();
   const { theme, isDark } = useThemeContext();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const insets = useSafeAreaInsets();
-  const { width, height: windowHeight } = useCustomerLayout();
-  const isDesktop = width > 768;
+  const { height: windowHeight } = useCustomerLayout();
 
   const [isProfileSheetOpen, setIsProfileSheetOpen] = useState(false);
-
-  // Hero banner takes ~80-84% of viewport height on mobile, creating a tall immersive hero section
-  const HEADER_MAX_HEIGHT = isDesktop
-    ? 680
-    : Math.min(Math.max(Math.round(windowHeight * 0.82), 640), 760);
-  const SCROLL_DISTANCE = HEADER_MAX_HEIGHT - HEADER_MIN_HEIGHT;
-
-  const [scrollY, setScrollY] = useState(0);
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const offsetY = event.nativeEvent.contentOffset.y;
-    setScrollY(offsetY);
+  // Tinggi hero penuh (hasil layout) & apakah slogan disembunyikan karena hero hampir menyusut penuh.
+  // Hanya berubah saat melewati ambang, jadi tidak ada render ulang di setiap gerakan scroll.
+  const [heroHeight, setHeroHeight] = useState(0);
+  const [sloganHidden, setSloganHidden] = useState(false);
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (Platform.OS !== 'web' || heroHeight === 0) return;
+    const hideAt = heroHeight - HERO_MIN_HEIGHT - SLOGAN_HIDE_BEFORE;
+    setSloganHidden(e.nativeEvent.contentOffset.y > hideAt);
   };
+  const handleHeroLayout = (e: LayoutChangeEvent) => setHeroHeight(e.nativeEvent.layout.height);
 
-  // Calculate dynamic header height: from HEADER_MAX_HEIGHT down to HEADER_MIN_HEIGHT
-  const clampedScroll = Math.min(Math.max(scrollY, 0), SCROLL_DISTANCE);
-  const headerHeight = HEADER_MAX_HEIGHT - clampedScroll;
-
-  // Elastic zoom on image when pulling down without expanding container or displacing the button
-  const overscroll = scrollY < 0 ? -scrollY : 0;
-  const imageScale = 1 + Math.min(overscroll * 0.0012, 0.15);
+  // Native: tinggi hero dihitung dari tinggi layar; hero ikut tergulir biasa (tanpa sticky)
+  const nativeHeroHeight = Math.min(Math.max(Math.round(windowHeight * 0.82), 640), 760);
+  const heroSize =
+    Platform.OS === 'web'
+      ? ({
+          height: HERO_HEIGHT_WEB,
+          position: 'sticky',
+          top: `calc(${HERO_MIN_HEIGHT}px - ${HERO_HEIGHT_WEB})`,
+        } as any)
+      : { height: nativeHeroHeight };
 
   const topBarTop = insets.top > 0 ? insets.top + 14 : 20;
 
@@ -67,42 +80,81 @@ export default function HomeScreen() {
     router.push(params ? { pathname: path, params } : path);
   };
 
+  const cardBg = { backgroundColor: isDark ? '#232326' : '#FDE8E3' };
+
   return (
     <ThemedView style={styles.container}>
-      {/* 1. COLLAPSIBLE HERO HEADER (CROPPED VERTICALLY ON SCROLL) */}
-      <View
-        style={[
-          styles.heroHeader,
-          {
-            height: headerHeight,
-            maxWidth: isDesktop ? 600 : '100%',
-          },
-        ]}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={handleScroll}
       >
-        {/* Background Image: Always covers 100% of header with smooth elastic scale on pull-down */}
-        <Image
-          source={babyHeroImage}
-          style={[
-            styles.heroImage,
-            {
-              transform: [{ scale: imageScale }],
-            },
-          ]}
-          resizeMode="cover"
-        />
+        {/* 1. HERO: elemen pertama daftar, menempel saat tersisa HERO_MIN_HEIGHT */}
+        <View style={[styles.heroHeader, heroSize]} onLayout={handleHeroLayout}>
+          {Platform.OS === 'web' ? (
+            <img src={HERO_IMAGE_WEB} alt="" fetchPriority="high" decoding="async" draggable={false} style={webHeroImageStyle} />
+          ) : (
+            <Image source={babyHeroImage} style={styles.heroImage} resizeMode="cover" />
+          )}
 
-        {/* Smooth Natural Vignette Overlay for top buttons and bottom text contrast */}
-        <View style={styles.gradientOverlay} />
+          {/* Vignette untuk kontras tombol atas dan teks bawah */}
+          <View style={styles.gradientOverlay} />
 
-        {/* Top Floating Navigation Buttons (Cart & Profile) */}
-        <View style={[styles.topBar, { top: topBarTop }]}>
+          {/* Brand & CTA di bagian bawah hero (tetap terlihat saat hero menyusut) */}
+          <View style={styles.heroBottomContent}>
+            <ThemedText style={styles.brandTitle}>LUANNA</ThemedText>
+            {/* Slogan dilipat saat hero hampir menyusut penuh agar hero bisa lebih pendek */}
+            <View style={[styles.slogan, sloganHidden && styles.sloganHidden]} aria-hidden={sloganHidden}>
+              <ThemedText style={styles.brandSubtitle}>your baby</ThemedText>
+              <ThemedText style={styles.brandSubtitle}>our story</ThemedText>
+            </View>
+
+            <Pressable
+              onPress={() => goTo('/order')}
+              style={({ pressed }) => [styles.pesanButton, pressed && styles.pesanButtonPressed]}
+              accessibilityLabel="Pesan Katering MPASI"
+              accessibilityRole="button"
+            >
+              <ThemedText style={styles.pesanButtonText}>Pesan</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* 2. KONTEN BERANDA */}
+        <View style={styles.feed}>
+          {/* Section 1: Info terbaru */}
+          <View style={styles.sectionContainer}>
+            <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>Info terbaru</ThemedText>
+            <View style={[styles.blueprintCardLarge, cardBg]} />
+          </View>
+
+          {/* Section 2: Kebanggan kami */}
+          <View style={styles.sectionContainer}>
+            <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>Kebanggan kami</ThemedText>
+            <View style={styles.blueprintRow}>
+              <View style={[styles.blueprintCardColumn, cardBg]} />
+              <View style={[styles.blueprintCardColumn, cardBg]} />
+              <View style={[styles.blueprintCardColumn, cardBg]} />
+            </View>
+          </View>
+
+          {/* Section 3: Testimoni */}
+          <View style={styles.sectionContainer}>
+            <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>Testimoni</ThemedText>
+            <View style={[styles.blueprintCardLarge, cardBg]} />
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Tombol atas (Pesanan & Profil): lapisan tetap di atas layar, di luar daftar yang digulir */}
+      <View style={[styles.topBarWrap, { top: topBarTop }]} pointerEvents="box-none">
+        <View style={styles.topBar} pointerEvents="box-none">
           {/* Cart Button */}
           <Pressable
             onPress={() => goTo('/orders', { tab: 'all' })}
-            style={({ pressed }) => [
-              styles.circleButton,
-              pressed && styles.buttonPressed,
-            ]}
+            style={({ pressed }) => [styles.circleButton, pressed && styles.buttonPressed]}
             accessibilityLabel="Pesanan Saya"
             accessibilityRole="button"
           >
@@ -135,10 +187,7 @@ export default function HomeScreen() {
                 setIsProfileSheetOpen(true);
               }
             }}
-            style={({ pressed }) => [
-              styles.circleButton,
-              pressed && styles.buttonPressed,
-            ]}
+            style={({ pressed }) => [styles.circleButton, pressed && styles.buttonPressed]}
             accessibilityLabel={isAuthenticated ? 'Menu Profil' : 'Masuk ke Akun'}
             accessibilityRole="button"
           >
@@ -161,123 +210,50 @@ export default function HomeScreen() {
             )}
           </Pressable>
         </View>
-
-        {/* Bottom Hero Brand & CTA (Anchored above the bottom curve) */}
-        <View style={styles.heroBottomContent}>
-          <ThemedText style={styles.brandTitle}>LUANNA</ThemedText>
-          <ThemedText style={styles.brandSubtitle}>your baby</ThemedText>
-          <ThemedText style={styles.brandSubtitle}>our story</ThemedText>
-
-          <Pressable
-            onPress={() => goTo('/order')}
-            style={({ pressed }) => [
-              styles.pesanButton,
-              pressed && styles.pesanButtonPressed,
-            ]}
-            accessibilityLabel="Pesan Katering MPASI"
-            accessibilityRole="button"
-          >
-            <ThemedText style={styles.pesanButtonText}>Pesan</ThemedText>
-          </Pressable>
-        </View>
       </View>
 
-      {/* 2. SCROLLABLE FEED & BLUEPRINT PLACEHOLDERS */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: HEADER_MAX_HEIGHT + 20,
-            maxWidth: isDesktop ? 600 : '100%',
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={handleScroll}
-      >
-        {/* Section 1: Info terbaru */}
-        <View style={styles.sectionContainer}>
-          <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>
-            Info terbaru
-          </ThemedText>
-          <View
-            style={[
-              styles.blueprintCardLarge,
-              { backgroundColor: isDark ? '#232326' : '#FDE8E3' },
-            ]}
-          />
-        </View>
-
-        {/* Section 2: Kebanggan kami */}
-        <View style={styles.sectionContainer}>
-          <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>
-            Kebanggan kami
-          </ThemedText>
-          <View style={styles.blueprintRow}>
-            <View
-              style={[
-                styles.blueprintCardColumn,
-                { backgroundColor: isDark ? '#232326' : '#FDE8E3' },
-              ]}
-            />
-            <View
-              style={[
-                styles.blueprintCardColumn,
-                { backgroundColor: isDark ? '#232326' : '#FDE8E3' },
-              ]}
-            />
-            <View
-              style={[
-                styles.blueprintCardColumn,
-                { backgroundColor: isDark ? '#232326' : '#FDE8E3' },
-              ]}
-            />
-          </View>
-        </View>
-
-        {/* Section 3: Testimoni */}
-        <View style={styles.sectionContainer}>
-          <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>
-            Testimoni
-          </ThemedText>
-          <View
-            style={[
-              styles.blueprintCardLarge,
-              { backgroundColor: isDark ? '#232326' : '#FDE8E3' },
-            ]}
-          />
-        </View>
-      </ScrollView>
-
       {/* Profile Bottom Sheet Modal */}
-      <ProfileBottomSheetModal
-        visible={isProfileSheetOpen}
-        onClose={() => setIsProfileSheetOpen(false)}
-      />
+      <ProfileBottomSheetModal visible={isProfileSheetOpen} onClose={() => setIsProfileSheetOpen(false)} />
     </ThemedView>
   );
 }
+
+/** Foto hero di web: <img> biasa (bukan <Image>) supaya ikut dirender di HTML statis. */
+const webHeroImageStyle: React.CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+  objectPosition: 'center',
+  userSelect: 'none',
+};
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     position: 'relative',
   },
-  heroHeader: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
+  scrollView: {
+    flex: 1,
+    ...Platform.select({
+      web: {
+        overscrollBehaviorY: 'contain' as any,
+      },
+    }),
+  },
+  scrollContent: {
+    width: '100%',
     alignSelf: 'center',
-    marginHorizontal: 'auto',
+    paddingBottom: 48,
+  },
+  heroHeader: {
+    zIndex: 10,
     width: '100%',
     overflow: 'hidden',
     borderBottomLeftRadius: 36,
     borderBottomRightRadius: 36,
     backgroundColor: Brand.navy,
-    pointerEvents: 'none' as any,
     ...Platform.select({
       web: {
         boxShadow: '0 10px 24px -4px rgba(0, 0, 0, 0.18)',
@@ -316,14 +292,19 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  topBar: {
+  topBarWrap: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    alignItems: 'center',
+  },
+  topBar: {
+    width: '100%',
+    paddingHorizontal: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    zIndex: 20,
   },
   circleButton: {
     width: 46,
@@ -332,7 +313,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    pointerEvents: 'auto' as any,
     ...Platform.select({
       web: {
         boxShadow: '0 4px 14px rgba(0, 0, 0, 0.22)',
@@ -378,6 +358,19 @@ const styles = StyleSheet.create({
       },
     }),
   },
+  slogan: {
+    maxHeight: 54,
+    overflow: 'hidden',
+    ...Platform.select({
+      web: {
+        transition: 'max-height 0.22s ease, opacity 0.18s ease',
+      },
+    }),
+  },
+  sloganHidden: {
+    maxHeight: 0,
+    opacity: 0,
+  },
   brandSubtitle: {
     color: '#FFFFFF',
     fontSize: 20,
@@ -402,7 +395,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignSelf: 'flex-start',
     marginTop: 14,
-    pointerEvents: 'auto' as any,
     ...Platform.select({
       web: {
         boxShadow: '0 4px 14px rgba(0, 0, 0, 0.22)',
@@ -427,19 +419,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  scrollView: {
-    flex: 1,
-    ...Platform.select({
-      web: {
-        overscrollBehaviorY: 'contain' as any,
-      },
-    }),
-  },
-  scrollContent: {
-    width: '100%',
-    alignSelf: 'center',
+  feed: {
     paddingHorizontal: 20,
-    paddingBottom: 48,
+    paddingTop: 20,
   },
   sectionContainer: {
     marginTop: 22,
@@ -466,4 +448,3 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
 });
-
