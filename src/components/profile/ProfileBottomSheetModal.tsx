@@ -96,13 +96,6 @@ export const ProfileBottomSheetModal: React.FC<ProfileBottomSheetModalProps> = (
     isAuthenticated && user?.fullName ? user.fullName : 'NO NAME'
   ).toUpperCase();
 
-  const displayHandle =
-    isAuthenticated && user?.username
-      ? `@${user.username}`
-      : isAuthenticated && user?.email
-      ? `@${user.email.split('@')[0]}`
-      : '@noname';
-
   // Card background: Solid sleek slate gray matching reference image
   const sheetBg = palette.isDark ? '#18181B' : Brand.navy;
 
@@ -137,7 +130,7 @@ export const ProfileBottomSheetModal: React.FC<ProfileBottomSheetModalProps> = (
         >
           {isAuthenticated ? (
             /* ==============================================================
-               STATE A: SUDAH LOGIN (Avatar + Nama + Handle + Switch + Actions)
+               STATE A: SUDAH LOGIN (Avatar + Nama + Switch + Actions)
                ============================================================== */
             <View style={styles.authenticatedContent}>
               {/* Overlapping Baby Avatar */}
@@ -148,11 +141,6 @@ export const ProfileBottomSheetModal: React.FC<ProfileBottomSheetModalProps> = (
               {/* User Name in bold uppercase */}
               <ThemedText style={styles.userName} numberOfLines={1}>
                 {displayName}
-              </ThemedText>
-
-              {/* User Handle */}
-              <ThemedText style={styles.userHandle} numberOfLines={1}>
-                {displayHandle}
               </ThemedText>
 
               {/* Centered Theme Toggle Switch */}
@@ -322,13 +310,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.5,
     marginTop: 10,
-    textAlign: 'center',
-  },
-  userHandle: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2,
     textAlign: 'center',
   },
   switchWrapper: {
