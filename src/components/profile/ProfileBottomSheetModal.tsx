@@ -18,7 +18,7 @@ import { ThemedText } from '@/components/themed-text';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useLogout } from '@/features/auth/useLogout';
-import { ProfileThemeSwitch } from './ProfileThemeSwitch';
+import { useThemeStore } from '@/store/useThemeStore';
 import { useProfilePalette } from './profilePalette';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height || 700;
@@ -41,6 +41,9 @@ export const ProfileBottomSheetModal: React.FC<ProfileBottomSheetModalProps> = (
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const logoutMutation = useLogout();
+  const themeMode = useThemeStore((s) => s.themeMode);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
+  const isDarkTheme = themeMode === 'dark';
 
   const [isRendered, setIsRendered] = useState(visible);
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
@@ -143,9 +146,30 @@ export const ProfileBottomSheetModal: React.FC<ProfileBottomSheetModalProps> = (
                 {displayName}
               </ThemedText>
 
-              {/* Centered Theme Toggle Switch */}
+              {/* Tombol tema bulat: matahari = terang, bulan = gelap (ketuk untuk berganti) */}
               <View style={styles.switchWrapper}>
-                <ProfileThemeSwitch />
+                <Pressable
+                  onPress={toggleTheme}
+                  style={({ pressed }) => [styles.themeBtn, pressed && styles.themeBtnPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={isDarkTheme ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+                  hitSlop={6}
+                >
+                  {Platform.OS === 'web' ? (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      {isDarkTheme ? (
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+                      ) : (
+                        <>
+                          <circle cx="12" cy="12" r="4.5" />
+                          <path d="M12 1.5v2.2M12 20.3v2.2M1.5 12h2.2M20.3 12h2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" />
+                        </>
+                      )}
+                    </svg>
+                  ) : (
+                    <ThemedText style={styles.themeFallback}>{isDarkTheme ? '☾' : '☀'}</ThemedText>
+                  )}
+                </Pressable>
               </View>
 
               {/* Horizontal Divider Line */}
@@ -317,6 +341,22 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  themeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  themeBtnPressed: {
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+  },
+  themeFallback: {
+    color: '#FFFFFF',
+    fontSize: 18,
   },
   horizontalDivider: {
     width: '100%',
