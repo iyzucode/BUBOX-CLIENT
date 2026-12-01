@@ -52,7 +52,7 @@ export default function AdminHomeContentScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
-      <ScreenHeader title="Konten Beranda" subtitle="Info terbaru, Kebanggaan kami & Testimoni" fallbackHref="/admin" />
+      <ScreenHeader title="Konten Beranda" subtitle="Info terbaru, Kebanggaan kami, Testimoni & Pop-up promo" fallbackHref="/admin" />
 
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Pilihan bagian */}
@@ -212,7 +212,7 @@ const ContentRow: React.FC<{
         ) : null}
         {!title && !body ? (
           <ThemedText style={[styles.rowTitle, { color: theme.text }]}>
-            {item.section === 'PRIDE' ? 'Gambar' : 'Banner'} {position}
+            {item.section === 'PRIDE' ? 'Gambar' : item.section === 'POPUP' ? 'Promo' : 'Banner'} {position}
           </ThemedText>
         ) : null}
         <View style={styles.statusLine}>
@@ -394,7 +394,9 @@ const ContentFormModal: React.FC<{ state: NonNullable<FormState>; onClose: () =>
                 <ThemedText style={[styles.body, { color: theme.textSecondary }]}>
                   {state.section === 'NEWS'
                     ? 'Banner Info terbaru hanya berupa gambar dan tidak bisa diklik. Tulis informasinya langsung di desain banner.'
-                    : 'Kebanggaan kami hanya berupa gambar. Tulis pesannya langsung di desain gambar.'}
+                    : state.section === 'POPUP'
+                      ? 'Pop-up promo muncul sekali per sesi saat beranda dibuka, hanya berupa gambar dan tidak bisa diklik. Bila ada beberapa promo aktif, yang tampil hanya yang paling atas.'
+                      : 'Kebanggaan kami hanya berupa gambar. Tulis pesannya langsung di desain gambar.'}
                 </ThemedText>
               ) : null}
 

@@ -1,11 +1,11 @@
 /** Bagian beranda yang kontennya diatur admin. */
-export type HomeSection = 'NEWS' | 'PRIDE' | 'TESTIMONIAL';
+export type HomeSection = 'NEWS' | 'PRIDE' | 'TESTIMONIAL' | 'POPUP';
 
 /** Satu konten beranda. imageUrl = path API berversi, ubah ke URL lengkap dengan resolveApiAssetUri. */
 export interface HomeContent {
   id: string;
   section: HomeSection;
-  /** TESTIMONIAL: nama. NEWS & PRIDE: null. */
+  /** TESTIMONIAL: nama. Bagian lain: null. */
   title: string | null;
   /** TESTIMONIAL: kutipan. Lainnya: null. */
   body: string | null;
@@ -20,6 +20,8 @@ export interface HomePublishedContent {
   news: HomeContent[];
   pride: HomeContent[];
   testimonials: HomeContent[];
+  /** Pop-up promo aktif paling atas (null bila tidak ada). */
+  popup?: HomeContent | null;
 }
 
 export interface SaveHomeContentInput {

@@ -61,6 +61,19 @@ export const HOME_SECTIONS: HomeSectionConfig[] = [
     bodyMax: 280,
     itemName: 'testimoni',
   },
+  {
+    id: 'POPUP',
+    label: 'Pop-up promo',
+    aspectRatio: 3 / 4,
+    imageHint: 'Gambar tegak, rasio 3:4 (mis. 900×1200 px). Yang tampil hanya promo aktif paling atas, sekali per sesi.',
+    maxImageWidth: 900,
+    titleLabel: null,
+    titleMax: 0,
+    bodyLabel: null,
+    bodyMin: 0,
+    bodyMax: 0,
+    itemName: 'promo',
+  },
 ];
 
 export const homeSectionConfig = (id: HomeSection) => HOME_SECTIONS.find((s) => s.id === id)!;

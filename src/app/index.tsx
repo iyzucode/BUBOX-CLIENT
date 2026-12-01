@@ -17,6 +17,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useAuthStore } from '@/store/useAuthStore';
 import { HomeContentSections } from '@/components/home/HomeSections';
+import { HomePromoPopup } from '@/components/home/HomePromoPopup';
 import { ProfileBottomSheetModal } from '@/components/profile/ProfileBottomSheetModal';
 
 // Foto hero: di web disajikan dari /public agar <img> sudah ada di HTML statis (tampil sebelum JS siap);
@@ -261,6 +262,9 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       </View>
+
+      {/* Pop-up promo: sekali per sesi saat beranda dibuka (diatur admin di Konten Beranda) */}
+      <HomePromoPopup />
 
       {/* Profile Bottom Sheet Modal */}
       <ProfileBottomSheetModal visible={isProfileSheetOpen} onClose={() => setIsProfileSheetOpen(false)} />
