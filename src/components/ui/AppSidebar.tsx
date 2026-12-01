@@ -43,6 +43,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-outlets', label: 'Outlet', path: '/admin/outlets', group: 'Pengantaran' },
   { id: 'admin-menu', label: 'Daftar Menu', path: '/admin/menu', group: 'Menu' },
   { id: 'admin-menu-categories', label: 'Kategori Menu', path: '/admin/menu-categories', group: 'Menu' },
+  { id: 'admin-home-content', label: 'Konten Beranda', path: '/admin/home-content', group: 'Pengaturan' },
   { id: 'admin-vouchers', label: 'Voucher', path: '/admin/vouchers', group: 'Pengaturan' },
   { id: 'admin-cutoff', label: 'Cutoff', path: '/admin/cutoff', group: 'Pengaturan' },
   { id: 'admin-payment', label: 'Pembayaran', path: '/admin/payment', group: 'Pengaturan' },
@@ -113,6 +114,15 @@ const SidebarIcon: React.FC<SidebarIconProps> = ({ name, color, size = 22 }) => 
           <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
           <circle cx="5.5" cy="18.5" r="2.5" />
           <circle cx="18.5" cy="18.5" r="2.5" />
+        </svg>
+      );
+    }
+    if (name === 'admin-home-content') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <path d="M21 15l-5-5L5 21" />
         </svg>
       );
     }
@@ -302,6 +312,7 @@ const SidebarIcon: React.FC<SidebarIconProps> = ({ name, color, size = 22 }) => 
     'admin-delivery-areas': '🗺️',
     'admin-delivery-zones': '🛵',
     'admin-outlets': '🏪',
+    'admin-home-content': '🖼️',
     'admin-cutoff': '⏰',
     'admin-payment': '💳',
     'admin-vouchers': '🎟️',

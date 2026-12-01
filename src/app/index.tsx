@@ -1,9 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -17,14 +15,34 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { useThemeContext } from '@/context/ThemeContext';
 import { useAuthStore } from '@/store/useAuthStore';
+import { HomeContentSections } from '@/components/home/HomeSections';
 import { ProfileBottomSheetModal } from '@/components/profile/ProfileBottomSheetModal';
 
 // Foto hero: di web disajikan dari /public agar <img> sudah ada di HTML statis (tampil sebelum JS siap);
 // di aplikasi native memakai aset bundel.
 const HERO_IMAGE_WEB = '/images/home-hero.jpg';
 const babyHeroImage = require('@/assets/images/baby-hero.jpg');
+/** Rasio asli foto hero (lebar / tinggi) untuk menghitung posisi titik fokus saat object-fit: cover. */
+const HERO_IMAGE_ASPECT = 768 / 1376;
+/**
+ * Titik fokus foto saat hero menyusut, sebagai pecahan tinggi foto dari atas: tengah 3/4 bagian atas
+ * (area wajah). Saat hero menyusut, foto digeser turun sedikit demi sedikit sehingga strip yang tersisa
+ * memperlihatkan titik ini, bukan bagian bawah foto.
+ */
+const HERO_FOCUS_Y = 0.375;
+
+/**
+ * Pergeseran foto mengikuti scroll. Browser yang mendukung scroll-driven animation menggerakkannya sendiri
+ * (sinkron dengan scroll, tanpa JS per frame); browser lain memakai requestAnimationFrame.
+ */
+const HERO_FOCUS_CSS = `
+@keyframes home-hero-focus { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, var(--hero-shift, 0px), 0); } }
+.home-hero-focus { animation: home-hero-focus linear both; animation-timeline: --home-scroll; animation-range: 0px var(--hero-travel, 1px); }
+`;
+
+const supportsScrollTimeline = () =>
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline: --a');
 
 /** Tinggi hero saat tergulir (tetap menempel di atas): cukup untuk tombol atas + LUANNA + tombol Pesan. */
 const HERO_MIN_HEIGHT = 196;
@@ -41,7 +59,6 @@ const HERO_HEIGHT_WEB = 'clamp(640px, 82vh, 760px)';
  */
 export default function HomeScreen() {
   const router = useRouter();
-  const { theme, isDark } = useThemeContext();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useCustomerLayout();
@@ -49,18 +66,65 @@ export default function HomeScreen() {
   const [isProfileSheetOpen, setIsProfileSheetOpen] = useState(false);
   // Tinggi hero penuh (hasil layout) & apakah slogan disembunyikan karena hero hampir menyusut penuh.
   // Hanya berubah saat melewati ambang, jadi tidak ada render ulang di setiap gerakan scroll.
-  const [heroHeight, setHeroHeight] = useState(0);
+  const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
   const [sloganHidden, setSloganHidden] = useState(false);
-  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (Platform.OS !== 'web' || heroHeight === 0) return;
-    const hideAt = heroHeight - HERO_MIN_HEIGHT - SLOGAN_HIDE_BEFORE;
-    setSloganHidden(e.nativeEvent.contentOffset.y > hideAt);
-  };
-  const handleHeroLayout = (e: LayoutChangeEvent) => setHeroHeight(e.nativeEvent.layout.height);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const heroImageRef = useRef<HTMLImageElement | null>(null);
+
+  const handleHeroLayout = (e: LayoutChangeEvent) =>
+    setHeroSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
+
+  /**
+   * Web: saat hero menyusut, foto digeser turun sebanding dengan jarak scroll sampai titik fokus tepat di
+   * tengah strip yang tersisa; slogan dilipat saat hero hampir menyusut penuh. Listener scroll langsung di
+   * elemen DOM + requestAnimationFrame (bukan onScroll React yang dibatasi), dan tanpa setState per frame.
+   */
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = (scrollRef.current as unknown as { getScrollableNode?: () => HTMLElement } | null)?.getScrollableNode?.();
+    const img = heroImageRef.current;
+    const { width, height } = heroSize;
+    const travel = height - HERO_MIN_HEIGHT;
+    if (!node || !img || width === 0 || travel <= 0) return;
+
+    // object-fit: cover + posisi tengah → tinggi foto tampil & potongan atasnya
+    const shownHeight = Math.max(height, width / HERO_IMAGE_ASPECT);
+    const cropTop = (shownHeight - height) / 2;
+    const focusY = HERO_FOCUS_Y * shownHeight - cropTop;
+    const shift = Math.max(0, height - HERO_MIN_HEIGHT / 2 - focusY);
+    const hideAt = travel - SLOGAN_HIDE_BEFORE;
+
+    const cssDriven = supportsScrollTimeline();
+    if (cssDriven) {
+      node.style.setProperty('scroll-timeline', '--home-scroll block');
+      img.style.setProperty('--hero-shift', `${shift.toFixed(1)}px`);
+      img.style.setProperty('--hero-travel', `${travel.toFixed(1)}px`);
+      img.classList.add('home-hero-focus');
+    }
+
+    // Foto (hanya browser tanpa scroll-driven animation): sekali per frame
+    let frame = 0;
+    const moveImage = () => {
+      frame = 0;
+      const offset = shift * Math.min(Math.max(node.scrollTop / travel, 0), 1);
+      img.style.transform = offset > 0 ? `translate3d(0, ${offset.toFixed(1)}px, 0)` : '';
+    };
+    // Slogan: langsung dari event scroll; React tidak me-render ulang selama nilainya sama
+    const onScroll = () => {
+      setSloganHidden(node.scrollTop > hideAt);
+      if (!cssDriven && !frame) frame = requestAnimationFrame(moveImage);
+    };
+    node.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => {
+      node.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [heroSize]);
 
   // Native: tinggi hero dihitung dari tinggi layar; hero ikut tergulir biasa (tanpa sticky)
   const nativeHeroHeight = Math.min(Math.max(Math.round(windowHeight * 0.82), 640), 760);
-  const heroSize =
+  const heroBoxStyle =
     Platform.OS === 'web'
       ? ({
           height: HERO_HEIGHT_WEB,
@@ -80,21 +144,27 @@ export default function HomeScreen() {
     router.push(params ? { pathname: path, params } : path);
   };
 
-  const cardBg = { backgroundColor: isDark ? '#232326' : '#FDE8E3' };
-
   return (
     <ThemedView style={styles.container}>
+      {Platform.OS === 'web' ? <style>{HERO_FOCUS_CSS}</style> : null}
       <ScrollView
+        ref={scrollRef}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={handleScroll}
       >
         {/* 1. HERO: elemen pertama daftar, menempel saat tersisa HERO_MIN_HEIGHT */}
-        <View style={[styles.heroHeader, heroSize]} onLayout={handleHeroLayout}>
+        <View style={[styles.heroHeader, heroBoxStyle]} onLayout={handleHeroLayout}>
           {Platform.OS === 'web' ? (
-            <img src={HERO_IMAGE_WEB} alt="" fetchPriority="high" decoding="async" draggable={false} style={webHeroImageStyle} />
+            <img
+              ref={heroImageRef}
+              src={HERO_IMAGE_WEB}
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+              draggable={false}
+              style={webHeroImageStyle}
+            />
           ) : (
             <Image source={babyHeroImage} style={styles.heroImage} resizeMode="cover" />
           )}
@@ -122,29 +192,9 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* 2. KONTEN BERANDA */}
+        {/* 2. KONTEN BERANDA: Info terbaru, Kebanggaan kami, Testimoni (diatur admin di Konten Beranda) */}
         <View style={styles.feed}>
-          {/* Section 1: Info terbaru */}
-          <View style={styles.sectionContainer}>
-            <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>Info terbaru</ThemedText>
-            <View style={[styles.blueprintCardLarge, cardBg]} />
-          </View>
-
-          {/* Section 2: Kebanggan kami */}
-          <View style={styles.sectionContainer}>
-            <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>Kebanggan kami</ThemedText>
-            <View style={styles.blueprintRow}>
-              <View style={[styles.blueprintCardColumn, cardBg]} />
-              <View style={[styles.blueprintCardColumn, cardBg]} />
-              <View style={[styles.blueprintCardColumn, cardBg]} />
-            </View>
-          </View>
-
-          {/* Section 3: Testimoni */}
-          <View style={styles.sectionContainer}>
-            <ThemedText style={[styles.sectionHeading, { color: theme.text }]}>Testimoni</ThemedText>
-            <View style={[styles.blueprintCardLarge, cardBg]} />
-          </View>
+          <HomeContentSections />
         </View>
       </ScrollView>
 
@@ -227,6 +277,7 @@ const webHeroImageStyle: React.CSSProperties = {
   objectFit: 'cover',
   objectPosition: 'center',
   userSelect: 'none',
+  willChange: 'transform',
 };
 
 const styles = StyleSheet.create({
@@ -422,29 +473,5 @@ const styles = StyleSheet.create({
   feed: {
     paddingHorizontal: 20,
     paddingTop: 20,
-  },
-  sectionContainer: {
-    marginTop: 22,
-  },
-  sectionHeading: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 10,
-    letterSpacing: 0.2,
-  },
-  blueprintCardLarge: {
-    width: '100%',
-    height: 190,
-    borderRadius: 20,
-  },
-  blueprintRow: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-  },
-  blueprintCardColumn: {
-    flex: 1,
-    height: 170,
-    borderRadius: 20,
   },
 });

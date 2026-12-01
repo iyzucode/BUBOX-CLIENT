@@ -33,7 +33,11 @@ export type AdminIconName =
   | 'download'
   | 'bell'
   | 'refresh'
-  | 'map';
+  | 'map'
+  | 'plus'
+  | 'edit'
+  | 'trash'
+  | 'image';
 
 const FALLBACK: Record<AdminIconName, string> = {
   store: '▣',
@@ -62,6 +66,10 @@ const FALLBACK: Record<AdminIconName, string> = {
   bell: '!',
   refresh: '⟳',
   map: '▦',
+  plus: '+',
+  edit: '✎',
+  trash: '✕',
+  image: '▣',
 };
 
 const paths = (name: AdminIconName) => {
@@ -189,6 +197,32 @@ const paths = (name: AdminIconName) => {
       );
     case 'map':
       return <path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" />;
+    case 'plus':
+      return <path d="M12 5v14M5 12h14" />;
+    case 'edit':
+      return (
+        <>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+        </>
+      );
+    case 'trash':
+      return (
+        <>
+          <path d="M3 6h18" />
+          <path d="M8 6V4h8v2" />
+          <path d="M19 6l-1 14H6L5 6" />
+          <path d="M10 11v6M14 11v6" />
+        </>
+      );
+    case 'image':
+      return (
+        <>
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <path d="M21 15l-5-5L5 21" />
+        </>
+      );
     case 'sun':
       return (
         <>
