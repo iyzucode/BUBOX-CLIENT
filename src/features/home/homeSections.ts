@@ -5,6 +5,8 @@ export interface HomeSectionConfig {
   id: HomeSection;
   /** Judul bagian di beranda. */
   label: string;
+  /** Bagian bergambar (false = teks saja, mis. Tentang kami). */
+  hasImage: boolean;
   /** Rasio gambar (lebar / tinggi) saat tampil di beranda. */
   aspectRatio: number;
   /** Petunjuk ukuran gambar untuk admin. */
@@ -23,8 +25,23 @@ export interface HomeSectionConfig {
 
 export const HOME_SECTIONS: HomeSectionConfig[] = [
   {
+    id: 'ABOUT',
+    label: 'Tentang kami',
+    hasImage: false,
+    aspectRatio: 1,
+    imageHint: 'Teks saja. Yang tampil hanya teks aktif paling atas.',
+    maxImageWidth: 0,
+    titleLabel: null,
+    titleMax: 0,
+    bodyLabel: 'Teks tentang kami',
+    bodyMin: 20,
+    bodyMax: 600,
+    itemName: 'teks',
+  },
+  {
     id: 'NEWS',
     label: 'Info terbaru',
+    hasImage: true,
     aspectRatio: 2,
     imageHint: 'Banner mendatar, rasio 2:1 (mis. 1280×640 px).',
     maxImageWidth: 1280,
@@ -38,6 +55,7 @@ export const HOME_SECTIONS: HomeSectionConfig[] = [
   {
     id: 'PRIDE',
     label: 'Kebanggaan kami',
+    hasImage: true,
     aspectRatio: 4 / 5,
     imageHint: 'Gambar tegak, rasio 4:5 (mis. 800×1000 px).',
     maxImageWidth: 800,
@@ -51,6 +69,7 @@ export const HOME_SECTIONS: HomeSectionConfig[] = [
   {
     id: 'TESTIMONIAL',
     label: 'Testimoni',
+    hasImage: true,
     aspectRatio: 1,
     imageHint: 'Foto persegi (mis. 600×600 px), tampil bulat.',
     maxImageWidth: 600,
@@ -64,6 +83,7 @@ export const HOME_SECTIONS: HomeSectionConfig[] = [
   {
     id: 'POPUP',
     label: 'Pop-up promo',
+    hasImage: true,
     aspectRatio: 3 / 4,
     imageHint: 'Gambar tegak, rasio 3:4 (mis. 900×1200 px). Yang tampil hanya promo aktif paling atas, sekali per sesi.',
     maxImageWidth: 900,

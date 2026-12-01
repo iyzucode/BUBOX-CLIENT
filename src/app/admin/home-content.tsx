@@ -30,7 +30,7 @@ type FormState = { item: HomeContent | null; section: HomeSection } | null;
  */
 export default function AdminHomeContentScreen() {
   const theme = useTheme();
-  const [section, setSection] = useState<HomeSection>('NEWS');
+  const [section, setSection] = useState<HomeSection>(HOME_SECTIONS[0].id);
   const [form, setForm] = useState<FormState>(null);
   const { data, isPending, isError, error, refetch } = useAdminHomeContents();
   const reorder = useReorderHomeContent();
@@ -52,7 +52,7 @@ export default function AdminHomeContentScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
-      <ScreenHeader title="Konten Beranda" subtitle="Info terbaru, Kebanggaan kami, Testimoni & Pop-up promo" fallbackHref="/admin" />
+      <ScreenHeader title="Konten Beranda" subtitle="Tentang kami, Info terbaru, Kebanggaan kami, Testimoni & Pop-up promo" fallbackHref="/admin" />
 
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Pilihan bagian */}
@@ -158,9 +158,9 @@ const ContentRow: React.FC<{
   const setActive = useSetHomeContentActive();
   const remove = useDeleteHomeContent();
   const uri = resolveApiAssetUri(item.imageUrl);
-  // Teks hanya dipakai Testimoni (data lama bagian lain bisa masih menyimpan judul, tidak ditampilkan)
+  // Teks hanya dipakai Testimoni & Tentang kami (data lama bagian lain bisa masih menyimpan judul, tidak ditampilkan)
   const title = item.section === 'TESTIMONIAL' ? item.title : null;
-  const body = item.section === 'TESTIMONIAL' ? item.body : null;
+  const body = item.section === 'TESTIMONIAL' || item.section === 'ABOUT' ? item.body : null;
 
   const toggle = (isActive: boolean) =>
     setActive.mutate(
@@ -169,7 +169,11 @@ const ContentRow: React.FC<{
     );
 
   const destroy = async () => {
-    const ok = await confirmAction(`Hapus ${config.itemName}?`, 'Gambar dan teksnya dihapus permanen dari beranda.', { confirmText: 'Hapus' });
+    const ok = await confirmAction(
+      `Hapus ${config.itemName}?`,
+      config.hasImage ? 'Gambar dan teksnya dihapus permanen dari beranda.' : 'Teksnya dihapus permanen dari beranda.',
+      { confirmText: 'Hapus' }
+    );
     if (!ok) return;
     remove.mutate(item.id, {
       onError: (e) => showAlert('Gagal Menghapus', getApiErrorMessage(e, 'Konten tidak dapat dihapus.'), { tone: 'error' }),
@@ -207,7 +211,7 @@ const ContentRow: React.FC<{
         {title ? <ThemedText style={[styles.rowTitle, { color: theme.text }]}>{title}</ThemedText> : null}
         {body ? (
           <ThemedText style={[styles.body, { color: theme.textSecondary }]} numberOfLines={3}>
-            “{body}”
+            {item.section === 'TESTIMONIAL' ? `“${body}”` : body}
           </ThemedText>
         ) : null}
         {!title && !body ? (
@@ -275,7 +279,7 @@ const ContentFormModal: React.FC<{ state: NonNullable<FormState>; onClose: () =>
   };
 
   const validate = (): string | null => {
-    if (!previewUri) return 'Pilih gambar terlebih dahulu.';
+    if (config.hasImage && !previewUri) return 'Pilih gambar terlebih dahulu.';
     const t = title.trim();
     const b = body.trim();
     if (config.titleLabel && (t.length < 2 || t.length > config.titleMax)) return `${config.titleLabel} wajib diisi, 2-${config.titleMax} karakter.`;
@@ -323,7 +327,8 @@ const ContentFormModal: React.FC<{ state: NonNullable<FormState>; onClose: () =>
           </View>
 
           <View style={styles.formRow}>
-            {/* Pratinjau dengan rasio yang sama seperti di beranda */}
+            {/* Pratinjau dengan rasio yang sama seperti di beranda (bagian bergambar saja) */}
+            {config.hasImage ? (
             <View style={styles.previewCol}>
               <Pressable
                 onPress={choose}
@@ -357,6 +362,7 @@ const ContentFormModal: React.FC<{ state: NonNullable<FormState>; onClose: () =>
               </Pressable>
               <ThemedText style={[styles.small, { color: theme.textSecondary, maxWidth: previewWidth }]}>{config.imageHint}</ThemedText>
             </View>
+            ) : null}
 
             <View style={[styles.flex, styles.fields]}>
               {config.titleLabel ? (
@@ -382,11 +388,20 @@ const ContentFormModal: React.FC<{ state: NonNullable<FormState>; onClose: () =>
                     onChangeText={setBody}
                     maxLength={config.bodyMax}
                     multiline
-                    placeholder="Mis. Si kecil jadi lahap makan, menunya ganti tiap hari."
+                    placeholder={
+                      state.section === 'ABOUT'
+                        ? 'Mis. LUANNA adalah katering MPASI harian dari bahan organik pilihan, tanpa pengawet dan MSG, diantar segar setiap pagi.'
+                        : 'Mis. Si kecil jadi lahap makan, menunya ganti tiap hari.'
+                    }
                     placeholderTextColor={theme.textSecondary}
                     style={[input, styles.textarea]}
                   />
                   <ThemedText style={[styles.counter, { color: theme.textSecondary }]}>{body.trim().length}/{config.bodyMax}</ThemedText>
+                  {state.section === 'ABOUT' ? (
+                    <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
+                      Tampil di beranda di atas Info terbaru. Bila ada beberapa teks aktif, yang tampil hanya yang paling atas.
+                    </ThemedText>
+                  ) : null}
                 </View>
               ) : null}
 
