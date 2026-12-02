@@ -39,13 +39,6 @@ export function HomeContentSections() {
     // Kerangka selama memuat, ukurannya sama dengan tampilan akhir agar tidak melompat
     return (
       <>
-        <Section title="Tentang kami">
-          <View style={styles.skeletonText}>
-            {[100, 96, 88, 60].map((w) => (
-              <View key={w} style={[styles.skeletonLine, placeholder, { width: `${w}%` }]} />
-            ))}
-          </View>
-        </Section>
         <Section title="Info terbaru">
           <View style={[styles.skeletonBanner, placeholder]} />
         </Section>
@@ -62,11 +55,6 @@ export function HomeContentSections() {
 
   return (
     <>
-      {data?.about?.body ? (
-        <Section title="Tentang kami">
-          <AboutText text={data.about.body} />
-        </Section>
-      ) : null}
       {data && data.news.length > 0 ? (
         <Section title="Info terbaru">
           <NewsCarousel items={data.news} />
@@ -94,12 +82,6 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
       {children}
     </View>
   );
-};
-
-/** Tentang kami: satu paragraf teks dari admin (baris baru dipertahankan). */
-const AboutText: React.FC<{ text: string }> = ({ text }) => {
-  const { theme } = useThemeContext();
-  return <ThemedText style={[styles.aboutText, { color: theme.textSecondary }]}>{text}</ThemedText>;
 };
 
 /** Titik penanda halaman carousel. */
@@ -282,9 +264,6 @@ const styles = StyleSheet.create({
   snapItem: {
     ...Platform.select({ web: { scrollSnapAlign: 'start' } as any }),
   },
-  aboutText: { fontSize: 14, lineHeight: 22 },
-  skeletonText: { gap: 8 },
-  skeletonLine: { height: 12, borderRadius: 6 },
   skeletonBanner: { width: `${NEWS_SCALE * 100}%`, aspectRatio: 2, borderRadius: 18 },
   skeletonPride: { flex: 1, aspectRatio: 4 / 5, borderRadius: 16 },
   banner: { borderRadius: 18 },
