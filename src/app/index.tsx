@@ -32,6 +32,11 @@ const HERO_IMAGE_ASPECT = 768 / 1376;
  * memperlihatkan titik ini, bukan bagian bawah foto.
  */
 const HERO_FOCUS_Y = 0.375;
+/**
+ * Posisi vertikal potongan foto saat hero penuh (object-position, pecahan sisa foto yang terpotong di atas):
+ * sedikit di atas tengah agar wajah & botol bayi tetap di tengah hero.
+ */
+const HERO_CROP_Y = 0.45;
 
 /**
  * Pergeseran foto mengikuti scroll. Browser yang mendukung scroll-driven animation menggerakkannya sendiri
@@ -49,8 +54,13 @@ const supportsScrollTimeline = () =>
 const HERO_MIN_HEIGHT = 196;
 /** Slogan disembunyikan saat sisa tinggi hero tinggal sebanyak ini di atas HERO_MIN_HEIGHT (hampir menyusut penuh). */
 const SLOGAN_HIDE_BEFORE = 90;
-/** Tinggi hero penuh di web: ±82% tinggi layar, dibatasi 640–760px. Murni CSS, tidak menunggu JS. */
-const HERO_HEIGHT_WEB = 'clamp(640px, 82vh, 760px)';
+/** Tinggi minimum hero penuh (layar sangat pendek): tetap muat tombol atas, LUANNA, slogan, dan Pesan. */
+const HERO_FULL_MIN = 340;
+/**
+ * Tinggi hero penuh di web: 3/4 tinggi layar. Murni CSS, tidak menunggu JS. svh (layar terkecil, saat
+ * bilah alamat tampil) dipakai agar tinggi tidak berubah ketika bilah alamat browser HP muncul/hilang.
+ */
+const HERO_HEIGHT_WEB = `max(${HERO_FULL_MIN}px, 75svh)`;
 
 /**
  * Beranda. Hero adalah bagian pertama dari daftar yang digulir dan "menempel" (position: sticky)
@@ -88,9 +98,9 @@ export default function HomeScreen() {
     const travel = height - HERO_MIN_HEIGHT;
     if (!node || !img || width === 0 || travel <= 0) return;
 
-    // object-fit: cover + posisi tengah → tinggi foto tampil & potongan atasnya
+    // object-fit: cover + object-position HERO_CROP_Y → tinggi foto tampil & potongan atasnya
     const shownHeight = Math.max(height, width / HERO_IMAGE_ASPECT);
-    const cropTop = (shownHeight - height) / 2;
+    const cropTop = (shownHeight - height) * HERO_CROP_Y;
     const focusY = HERO_FOCUS_Y * shownHeight - cropTop;
     const shift = Math.max(0, height - HERO_MIN_HEIGHT / 2 - focusY);
     const hideAt = travel - SLOGAN_HIDE_BEFORE;
@@ -124,7 +134,7 @@ export default function HomeScreen() {
   }, [heroSize]);
 
   // Native: tinggi hero dihitung dari tinggi layar; hero ikut tergulir biasa (tanpa sticky)
-  const nativeHeroHeight = Math.min(Math.max(Math.round(windowHeight * 0.82), 640), 760);
+  const nativeHeroHeight = Math.max(Math.round(windowHeight * 0.75), HERO_FULL_MIN);
   const heroBoxStyle =
     Platform.OS === 'web'
       ? ({
@@ -279,7 +289,7 @@ const webHeroImageStyle: React.CSSProperties = {
   width: '100%',
   height: '100%',
   objectFit: 'cover',
-  objectPosition: 'center',
+  objectPosition: `50% ${HERO_CROP_Y * 100}%`,
   userSelect: 'none',
   willChange: 'transform',
 };
