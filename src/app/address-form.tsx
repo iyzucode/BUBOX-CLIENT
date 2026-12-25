@@ -57,6 +57,9 @@ export default function AddressFormScreen() {
   const updateMutation = useUpdateAddress();
 
   // Basic form states
+  // Tanpa riwayat (mis. halaman di-refresh) tetap kembali ke daftar alamat
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/addresses'));
+
   const [label, setLabel] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -250,7 +253,7 @@ export default function AddressFormScreen() {
       } else {
         await createMutation.mutateAsync(payload);
       }
-      router.back();
+      goBack();
     } catch (err: any) {
       const msg =
         err?.response?.data?.message ||
@@ -295,7 +298,7 @@ export default function AddressFormScreen() {
           {/* 1. HEADER BAR */}
           <View style={[styles.header, { backgroundColor: headerBg }]}>
             <Pressable
-              onPress={() => router.back()}
+              onPress={goBack}
               style={({ pressed }) => [
                 styles.headerBackBtn,
                 pressed && styles.buttonPressed,

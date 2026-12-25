@@ -99,7 +99,8 @@ export default function AddressesScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.push('/profile');
+      // Tanpa riwayat (mis. halaman di-refresh): replace, bukan push, agar tombol X di Profil tidak balik ke sini
+      router.replace(isSelectMode ? '/checkout' : '/profile');
     }
   };
 
