@@ -287,6 +287,31 @@ export const MenuIconLogout: React.FC<SvgIconProps> = ({ size = 20, color = '#11
   return <ThemedText style={{ fontSize: size * 0.8 }}>🚪</ThemedText>;
 };
 
+// Bantuan & Laporkan Masalah: WhatsApp
+export const MenuIconWhatsApp: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
+  if (Platform.OS === 'web') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 21L4.65 16.6A9 9 0 1 1 8 19.8L3 21Z" />
+        <path d="M9 9.2C9 12.4 11.6 15 14.8 15L16 13.6L14 12.4L13 13.2C12.1 12.8 11.2 11.9 10.8 11L11.6 10L10.4 8L9 9.2Z" fill={color} strokeWidth="1" />
+      </svg>
+    );
+  }
+  return <ThemedText style={{ fontSize: size * 0.8 }}>💬</ThemedText>;
+};
+
+// Bahasa: tanda pilihan aktif
+export const MenuIconCheck: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
+  if (Platform.OS === 'web') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12.5L10 17.5L19 7.5" />
+      </svg>
+    );
+  }
+  return <ThemedText style={{ fontSize: size * 0.8, color }}>✓</ThemedText>;
+};
+
 // 14. Chevron Right Arrow
 export const ChevronRight: React.FC<SvgIconProps> = ({ size = 16, color = '#6B7280' }) => {
   if (Platform.OS === 'web') {

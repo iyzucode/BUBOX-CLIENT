@@ -67,6 +67,10 @@ function RootLayoutContent() {
             <Stack.Screen name="profile-detail" />
             <Stack.Screen name="profile-edit" />
             <Stack.Screen name="addresses" />
+            <Stack.Screen name="help" />
+            <Stack.Screen name="report-problem" />
+            <Stack.Screen name="about" />
+            <Stack.Screen name="language" />
             <Stack.Screen name="address-form" />
             <Stack.Screen name="explore" />
             <Stack.Screen name="payment" />

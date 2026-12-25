@@ -1,7 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  Alert,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -49,12 +47,6 @@ export default function ProfileScreen() {
   // Segarkan data user (mis. foto profil yang diganti dari perangkat lain).
   useCurrentUser();
 
-  // Simple state for info / about dialogs
-  const [activeDialog, setActiveDialog] = useState<{
-    title: string;
-    message: string;
-  } | null>(null);
-
   // Menu Group 1: Akun & Tema
   const accountMenuItems: ProfileMenuItemProps[] = [
     {
@@ -95,48 +87,25 @@ export default function ProfileScreen() {
       id: 'bantuan',
       label: 'Bantuan',
       icon: (color) => <MenuIconHelp size={20} color={color} />,
-      onPress: () => {
-        setActiveDialog({
-          title: 'Pusat Bantuan Luanna',
-          message:
-            'Ada pertanyaan seputar paket katering atau jadwal pengantaran? Hubungi layanan pelanggan kami via WhatsApp di 0812-3456-7890.',
-        });
-      },
+      onPress: () => router.push('/help'),
     },
     {
       id: 'laporkan-masalah',
       label: 'Laporkan Masalah',
       icon: (color) => <MenuIconReport size={20} color={color} />,
-      onPress: () => {
-        setActiveDialog({
-          title: 'Laporkan Masalah',
-          message:
-            'Jika Anda menemukan kendala teknis atau pengiriman, silakan kirim email ke support@bubox.id atau hubungi Customer Care.',
-        });
-      },
+      onPress: () => router.push('/report-problem'),
     },
     {
       id: 'tentang-luanna',
       label: 'Tentang Luanna',
       icon: (color) => <MenuIconAbout size={20} color={color} />,
-      onPress: () => {
-        setActiveDialog({
-          title: 'Tentang Luanna',
-          message:
-            'Luanna adalah layanan katering MPASI premium harian yang menyediakan nutrisi seimbang dari bahan organik pilihan tanpa bahan pengawet & non-MSG untuk tumbuh kembang optimal si kecil.',
-        });
-      },
+      onPress: () => router.push('/about'),
     },
     {
       id: 'bahasa',
       label: 'Bahasa',
       icon: (color) => <MenuIconLanguage size={20} color={color} />,
-      onPress: () => {
-        setActiveDialog({
-          title: 'Pilihan Bahasa',
-          message: 'Saat ini aplikasi menggunakan Bahasa Indonesia (ID) secara default.',
-        });
-      },
+      onPress: () => router.push('/language'),
     },
   ];
 
@@ -209,46 +178,6 @@ export default function ProfileScreen() {
           )}
         </View>
       </ScrollView>
-
-      {/* Info / About Popup Dialog */}
-      {activeDialog && (
-        <Modal
-          visible={Boolean(activeDialog)}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setActiveDialog(null)}
-        >
-          <View style={styles.dialogOverlay}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setActiveDialog(null)}
-            />
-            <View
-              style={[
-                styles.dialogCard,
-                { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
-              ]}
-            >
-              <ThemedText
-                style={[styles.dialogTitle, { color: palette.cardTitle }]}
-              >
-                {activeDialog.title}
-              </ThemedText>
-              <ThemedText
-                style={[styles.dialogMessage, { color: palette.cardSubtext }]}
-              >
-                {activeDialog.message}
-              </ThemedText>
-              <Pressable
-                onPress={() => setActiveDialog(null)}
-                style={styles.dialogOkBtn}
-              >
-                <ThemedText style={styles.dialogOkBtnText}>Tutup</ThemedText>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
-      )}
     </ThemedView>
   );
 }
@@ -305,60 +234,6 @@ const styles = StyleSheet.create({
   },
   guestRegisterText: {
     fontSize: 14,
-    fontWeight: '700',
-  },
-  dialogOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  dialogCard: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 22,
-    gap: 12,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 8,
-      },
-      web: {
-        boxShadow: '0 8px 30px rgba(0, 0, 0, 0.25)',
-      } as any,
-    }),
-  },
-  dialogTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  dialogMessage: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  dialogOkBtn: {
-    marginTop: 6,
-    alignSelf: 'flex-end',
-    backgroundColor: Brand.orange,
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    ...Platform.select({
-      web: { cursor: 'pointer' },
-    }),
-  },
-  dialogOkBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
     fontWeight: '700',
   },
   pressed: {
