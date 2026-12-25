@@ -21,6 +21,8 @@ import { ResolvedLocation } from '@/types/region';
 /** Titik awal bila belum ada lokasi: pusat Kota Yogyakarta. */
 export const DEFAULT_CENTER = { lat: -7.7956, lng: 110.3695 };
 const PICKER_MAP_ID = 'bubox-address-picker';
+/** Selisih derajat (±1 m) yang masih dianggap titik yang sama. */
+const SAME_POINT_TOLERANCE = 0.00001;
 
 interface GoogleMapPickerProps {
   visible: boolean;
@@ -65,6 +67,7 @@ export const GoogleMapPicker: React.FC<GoogleMapPickerProps> = ({
   const resolveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeq = useRef(0);
+  const lastLookup = useRef<{ map: google.maps.Map; lat: number; lng: number; pending: boolean } | null>(null);
   const sessionToken = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
 
   const hasInitial = initialLatitude != null && initialLongitude != null;
@@ -74,14 +77,28 @@ export const GoogleMapPicker: React.FC<GoogleMapPickerProps> = ({
   const handleIdle = (mapInstance: google.maps.Map) => {
     const center = mapInstance.getCenter();
     if (!center) return;
+
+    // Event idle juga muncul saat peta hanya berubah ukuran. Titik yang sama tidak dicari ulang;
+    // tanpa ini kartu alamat yang berubah tinggi memicu pencarian terus-menerus.
+    const last = lastLookup.current;
+    if (
+      last?.map === mapInstance &&
+      Math.abs(last.lat - center.lat()) < SAME_POINT_TOLERANCE &&
+      Math.abs(last.lng - center.lng()) < SAME_POINT_TOLERANCE
+    ) {
+      if (!last.pending) setIsResolving(false);
+      return;
+    }
+    const lookup = { map: mapInstance, lat: center.lat(), lng: center.lng(), pending: true };
+    lastLookup.current = lookup;
     if (resolveTimer.current) clearTimeout(resolveTimer.current);
 
     setIsResolving(true);
     setResolveError(null);
+    const seq = ++requestSeq.current; // jawaban untuk titik sebelumnya langsung diabaikan
     resolveTimer.current = setTimeout(async () => {
-      const seq = ++requestSeq.current;
       try {
-        const result = await resolveLocation(center.lat(), center.lng());
+        const result = await resolveLocation(lookup.lat, lookup.lng);
         if (seq === requestSeq.current) setResolved(result);
       } catch (err) {
         if (seq !== requestSeq.current) return;
@@ -89,6 +106,7 @@ export const GoogleMapPicker: React.FC<GoogleMapPickerProps> = ({
         setResolved(null);
         setResolveError(data?.message || 'Alamat di titik ini tidak dapat dimuat.');
       } finally {
+        lookup.pending = false;
         if (seq === requestSeq.current) setIsResolving(false);
       }
     }, 450);
@@ -295,29 +313,31 @@ export const GoogleMapPicker: React.FC<GoogleMapPickerProps> = ({
           >
             <ThemedText style={[styles.sheetLabel, { color: theme.textSecondary }]}>Lokasi pengantaran</ThemedText>
 
-            {isResolving ? (
-              <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" color={theme.primary} />
-                <ThemedText style={[styles.sheetSub, { color: theme.textSecondary }]}>Mencari alamat…</ThemedText>
-              </View>
-            ) : resolveError ? (
-              <ThemedText style={[styles.sheetError, { color: theme.danger }]}>{resolveError}</ThemedText>
-            ) : resolved ? (
-              <>
-                <ThemedText style={[styles.sheetTitle, { color: theme.text }]} numberOfLines={2}>
-                  {resolved.formattedAddress}
-                </ThemedText>
-                {regionLine ? (
-                  <ThemedText style={[styles.sheetSub, { color: theme.textSecondary }]} numberOfLines={1}>
-                    {regionLine}
+            <View style={styles.sheetInfo}>
+              {isResolving ? (
+                <View style={styles.loadingRow}>
+                  <ActivityIndicator size="small" color={theme.primary} />
+                  <ThemedText style={[styles.sheetSub, { color: theme.textSecondary }]}>Mencari alamat…</ThemedText>
+                </View>
+              ) : resolveError ? (
+                <ThemedText style={[styles.sheetError, { color: theme.danger }]}>{resolveError}</ThemedText>
+              ) : resolved ? (
+                <>
+                  <ThemedText style={[styles.sheetTitle, { color: theme.text }]} numberOfLines={2}>
+                    {resolved.formattedAddress}
                   </ThemedText>
-                ) : null}
-              </>
-            ) : (
-              <ThemedText style={[styles.sheetSub, { color: theme.textSecondary }]}>
-                Geser peta untuk menaruh pin di lokasi pengantaran.
-              </ThemedText>
-            )}
+                  {regionLine ? (
+                    <ThemedText style={[styles.sheetSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {regionLine}
+                    </ThemedText>
+                  ) : null}
+                </>
+              ) : (
+                <ThemedText style={[styles.sheetSub, { color: theme.textSecondary }]}>
+                  Geser peta untuk menaruh pin di lokasi pengantaran.
+                </ThemedText>
+              )}
+            </View>
 
             <Pressable
               onPress={() => resolved && onConfirm(resolved)}
@@ -451,6 +471,12 @@ const styles = StyleSheet.create({
   },
   sheetSub: {
     fontSize: 13,
+    lineHeight: 19,
+  },
+  // Tinggi tetap (judul 2 baris + wilayah) agar peta tidak berubah ukuran saat alamat dimuat
+  sheetInfo: {
+    minHeight: 67,
+    gap: 6,
   },
   sheetError: {
     fontSize: 13,
