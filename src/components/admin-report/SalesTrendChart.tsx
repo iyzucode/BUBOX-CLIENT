@@ -22,6 +22,7 @@ export const SalesTrendChart: React.FC<{ daily: SalesDaily[] }> = ({ daily }) =>
   const [active, setActive] = useState<string | null>(null);
   const { points, weekly } = toTrendPoints(daily);
 
+  const showProfit = points.some((p) => p.grossProfit !== null);
   const values = points.map((p) => p.netSales);
   const ticks = niceTicks(Math.min(...values), Math.max(...values));
   const bottom = ticks[0];
@@ -131,6 +132,9 @@ export const SalesTrendChart: React.FC<{ daily: SalesDaily[] }> = ({ daily }) =>
               >
                 <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{activePoint.title}</ThemedText>
                 <ThemedText style={[styles.tooltipValue, { color: theme.text }]}>{formatSignedRupiah(activePoint.netSales)}</ThemedText>
+                {activePoint.grossProfit !== null ? (
+                  <ThemedText style={[styles.small, { color: theme.textSecondary }]}>Laba kotor {formatSignedRupiah(activePoint.grossProfit)}</ThemedText>
+                ) : null}
                 <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{activePoint.orders} pesanan lunas</ThemedText>
                 <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{activePoint.portions} porsi dikirim</ThemedText>
               </View>
@@ -140,7 +144,7 @@ export const SalesTrendChart: React.FC<{ daily: SalesDaily[] }> = ({ daily }) =>
       ) : (
         <View>
           <View style={[styles.tableRow, { borderBottomColor: theme.border }]}>
-            {['Tanggal', 'Penjualan bersih', 'Pesanan lunas', 'Porsi dikirim'].map((h, i) => (
+            {['Tanggal', 'Penjualan bersih', ...(showProfit ? ['Laba kotor'] : []), 'Pesanan lunas', 'Porsi dikirim'].map((h, i) => (
               <ThemedText key={h} style={[styles.cell, styles.head, i > 0 && styles.number, { color: theme.textSecondary }]}>{h}</ThemedText>
             ))}
           </View>
@@ -148,6 +152,9 @@ export const SalesTrendChart: React.FC<{ daily: SalesDaily[] }> = ({ daily }) =>
             <View key={p.key} style={[styles.tableRow, { borderBottomColor: theme.border }]}>
               <ThemedText style={[styles.cell, { color: theme.text }]}>{p.title}</ThemedText>
               <ThemedText style={[styles.cell, styles.number, { color: theme.text }]}>{formatSignedRupiah(p.netSales)}</ThemedText>
+              {p.grossProfit !== null ? (
+                <ThemedText style={[styles.cell, styles.number, { color: theme.text }]}>{formatSignedRupiah(p.grossProfit)}</ThemedText>
+              ) : null}
               <ThemedText style={[styles.cell, styles.number, { color: theme.text }]}>{p.orders}</ThemedText>
               <ThemedText style={[styles.cell, styles.number, { color: theme.text }]}>{p.portions}</ThemedText>
             </View>

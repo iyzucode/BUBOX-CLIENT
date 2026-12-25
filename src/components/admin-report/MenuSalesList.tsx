@@ -5,13 +5,14 @@ import { ReportCard } from '@/components/admin-report/ReportCard';
 import { ReportToggle } from '@/components/admin-report/ReportToggle';
 import { ThemedText } from '@/components/themed-text';
 import { formatRupiah } from '@/features/order/orderStatus';
+import { formatMargin, formatSignedRupiah } from '@/features/report/salesReportUtils';
 import { useTheme } from '@/hooks/use-theme';
 import type { SalesMenu } from '@/types/salesReport';
 
 const COLLAPSED_ROWS = 8;
 
 /** Porsi per menu: terlaris (yang terjual) atau kurang laku (menu aktif, termasuk yang belum terjual). */
-export const MenuSalesList: React.FC<{ menus: SalesMenu[]; style?: StyleProp<ViewStyle> }> = ({ menus, style }) => {
+export const MenuSalesList: React.FC<{ menus: SalesMenu[]; showProfit: boolean; style?: StyleProp<ViewStyle> }> = ({ menus, showProfit, style }) => {
   const theme = useTheme();
   const [mode, setMode] = useState<'top' | 'low'>('top');
   const [expanded, setExpanded] = useState(false);
@@ -25,7 +26,7 @@ export const MenuSalesList: React.FC<{ menus: SalesMenu[]; style?: StyleProp<Vie
     <ReportCard
       style={style}
       title={mode === 'top' ? 'Menu terlaris' : 'Menu kurang laku'}
-      subtitle={mode === 'top' ? 'Menurut tanggal kirim, tanpa hari yang dibatalkan.' : 'Menu yang masih aktif, dari porsi paling sedikit.'}
+      subtitle={`${mode === 'top' ? 'Menurut tanggal kirim, tanpa hari yang dibatalkan.' : 'Menu yang masih aktif, dari porsi paling sedikit.'}${showProfit ? ' Laba dihitung sebelum voucher.' : ''}`}
       right={
         <ReportToggle
           label="Urutan menu"
@@ -56,6 +57,18 @@ export const MenuSalesList: React.FC<{ menus: SalesMenu[]; style?: StyleProp<Vie
               </View>
               <ThemedText style={[styles.portions, { color: theme.text }]}>{m.portions.toLocaleString('id-ID')} porsi</ThemedText>
               <ThemedText style={[styles.sales, { color: theme.textSecondary }]}>{formatRupiah(m.sales)}</ThemedText>
+              {showProfit ? (
+                <View style={styles.profit}>
+                  {m.grossProfit !== null ? (
+                    <>
+                      <ThemedText style={[styles.profitValue, { color: m.grossProfit < 0 ? theme.danger : theme.text }]}>{formatSignedRupiah(m.grossProfit)}</ThemedText>
+                      <ThemedText style={[styles.small, { color: theme.textSecondary }]}>laba {formatMargin(m.grossProfit, m.sales)}</ThemedText>
+                    </>
+                  ) : (
+                    <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{m.portions > 0 ? 'HPP belum diisi' : '–'}</ThemedText>
+                  )}
+                </View>
+              ) : null}
             </View>
           ))}
         </View>
@@ -77,13 +90,15 @@ const styles = StyleSheet.create({
   empty: { fontSize: 13, paddingVertical: 24, textAlign: 'center' },
   list: { gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { width: 250 },
+  name: { width: 230 },
   menu: { fontSize: 14, fontWeight: '600' },
   small: { fontSize: 12 },
   track: { flex: 1, height: 14 },
   bar: { height: 14, minWidth: 3, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
   portions: { width: 76, fontSize: 13, fontWeight: '600', textAlign: 'right', fontVariant: ['tabular-nums'] },
   sales: { width: 104, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  profit: { width: 104, alignItems: 'flex-end' },
+  profitValue: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   more: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 12 },
   moreText: { fontSize: 13, fontWeight: '700' },
 });

@@ -14,6 +14,7 @@ export interface TrendPoint {
   netSales: number;
   orders: number;
   portions: number;
+  grossProfit: number | null;
 }
 
 /** Baris harian → titik grafik; periode panjang digabung per 7 hari sejak tanggal awal. */
@@ -32,6 +33,7 @@ export function toTrendPoints(daily: SalesDaily[]): { points: TrendPoint[]; week
       netSales: group.reduce((sum, d) => sum + d.netSales, 0),
       orders: group.reduce((sum, d) => sum + d.orders, 0),
       portions: group.reduce((sum, d) => sum + d.portions, 0),
+      grossProfit: group[0].grossProfit === null ? null : group.reduce((sum, d) => sum + (d.grossProfit ?? 0), 0),
     });
   }
   return { points, weekly };
@@ -64,6 +66,10 @@ export function formatCompactRupiah(value: number): string {
 /** Rupiah bertanda minus di depan: −Rp 25.000. */
 export const formatSignedRupiah = (value: number) =>
   value < 0 ? `−${formatRupiah(-value)}` : formatRupiah(value || 0); // || 0: −0 tidak tampil sebagai "-0"
+
+/** Laba terhadap penjualan, mis. "45%"; "–" bila tidak ada penjualan. */
+export const formatMargin = (profit: number, sales: number) =>
+  sales <= 0 ? '–' : `${Math.round((profit / sales) * 100)}%`.replace('-', '−');
 
 export type ChangeDirection = 'up' | 'down' | 'same';
 

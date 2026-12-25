@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthStore } from '@/store/useAuthStore';
-import { canViewSalesReport, isDriverOnly } from '@/features/auth/roles';
+import { canViewProfit, canViewSalesReport, isDriverOnly } from '@/features/auth/roles';
 import { DRIVER_HOME } from '@/features/auth/useDriverAreaRedirect';
 import { useLogout } from '@/features/auth/useLogout';
 
@@ -41,6 +41,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-kitchen', label: 'Dapur', path: '/admin/kitchen', group: 'Operasional' },
   { id: 'admin-delivery-board', label: 'Papan Antar', path: '/admin/delivery-board', group: 'Operasional' },
   { id: 'admin-sales-report', label: 'Penjualan', path: '/admin/sales-report', group: 'Laporan' },
+  { id: 'admin-menu-costs', label: 'HPP Menu', path: '/admin/menu-costs', group: 'Laporan' },
   { id: 'admin-delivery-areas', label: 'Wilayah Antar', path: '/admin/delivery-areas', group: 'Pengantaran' },
   { id: 'admin-delivery-zones', label: 'Zona & Driver', path: '/admin/delivery-zones', group: 'Pengantaran' },
   { id: 'admin-outlets', label: 'Outlet', path: '/admin/outlets', group: 'Pengantaran' },
@@ -51,6 +52,12 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-cutoff', label: 'Cutoff', path: '/admin/cutoff', group: 'Pengaturan' },
   { id: 'admin-payment', label: 'Pembayaran', path: '/admin/payment', group: 'Pengaturan' },
 ];
+
+/** Menu yang hanya tampil untuk peran tertentu; yang tidak terdaftar tampil untuk semua peran kantor. */
+const NAV_ACCESS: Record<string, (roles: string[] | undefined) => boolean> = {
+  'admin-sales-report': canViewSalesReport,
+  'admin-menu-costs': canViewProfit,
+};
 
 /** Driver hanya memakai Papan Antar; layar admin lain tidak ditampilkan. */
 const DRIVER_NAV_ITEMS = ADMIN_NAV_ITEMS.filter((item) => item.path === DRIVER_HOME);
@@ -80,6 +87,14 @@ const SidebarIcon: React.FC<SidebarIconProps> = ({ name, color, size = 22 }) => 
           <line x1="9" y1="17" x2="9" y2="12" />
           <line x1="14" y1="17" x2="14" y2="7" />
           <line x1="19" y1="17" x2="19" y2="10" />
+        </svg>
+      );
+    }
+    if (name === 'admin-menu-costs') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
+          <line x1="7.5" y1="7.5" x2="7.51" y2="7.5" />
         </svg>
       );
     }
@@ -435,7 +450,7 @@ export const AppSidebar: React.FC = () => {
   const currentNavItems = isAdminArea
     ? isDriverOnly(user?.roles)
       ? DRIVER_NAV_ITEMS
-      : ADMIN_NAV_ITEMS.filter((item) => item.id !== 'admin-sales-report' || canViewSalesReport(user?.roles))
+      : ADMIN_NAV_ITEMS.filter((item) => !NAV_ACCESS[item.id] || NAV_ACCESS[item.id](user?.roles))
     : [
         ...CUSTOMER_NAV_ITEMS,
         ...(hasAdminRole

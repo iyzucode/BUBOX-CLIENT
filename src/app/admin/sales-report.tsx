@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { GrossProfitCard } from '@/components/admin-report/GrossProfitCard';
 import { MenuSalesList } from '@/components/admin-report/MenuSalesList';
 import { MoneyBreakdown } from '@/components/admin-report/MoneyBreakdown';
 import { ReportFilters } from '@/components/admin-report/ReportFilters';
@@ -19,7 +20,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import type { FulfillmentType } from '@/types/order';
 import { showAlert } from '@/utils/alert';
 
-/** Laporan Penjualan (Admin, Super Admin, Owner): angka utama, tren, menu terlaris, rincian uang masuk, Excel. */
+/** Laporan Penjualan (Admin, Super Admin, Owner): angka utama, tren, menu terlaris, rincian uang masuk, Excel. Laba hanya untuk Owner & Super Admin. */
 export default function SalesReportScreen() {
   const theme = useTheme();
   const allowed = useAuthStore((s) => canViewSalesReport(s.user?.roles));
@@ -100,8 +101,11 @@ export default function SalesReportScreen() {
               <SalesKpis report={data} />
               <SalesTrendChart daily={data.daily} />
               <View style={styles.columns}>
-                <MenuSalesList menus={data.menus} style={styles.menus} />
-                <MoneyBreakdown report={data} style={styles.money} />
+                <MenuSalesList menus={data.menus} showProfit={data.current.grossProfit !== null} style={styles.menus} />
+                <View style={styles.money}>
+                  <GrossProfitCard report={data} />
+                  <MoneyBreakdown report={data} />
+                </View>
               </View>
             </View>
           )}
@@ -126,7 +130,7 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.55 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' },
   menus: { flexGrow: 3, flexBasis: 560 },
-  money: { flexGrow: 1, flexBasis: 320 },
+  money: { flexGrow: 1, flexBasis: 320, gap: 16 },
   loader: { marginVertical: 60 },
   message: { borderWidth: 1, borderRadius: 12, padding: 40, alignItems: 'center', gap: 8 },
   messageTitle: { fontSize: 16, fontWeight: '700' },

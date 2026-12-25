@@ -22,6 +22,10 @@ export interface SalesTotals {
   tax: number;
   /** netSales + deliveryFee + serviceFee + tax */
   totalReceived: number;
+  /** HPP & laba: null bila bukan Owner / Super Admin. */
+  cost: number | null;
+  /** netSales − cost */
+  grossProfit: number | null;
 }
 
 export interface SalesDaily {
@@ -32,6 +36,7 @@ export interface SalesDaily {
   discount: number;
   refund: number;
   netSales: number;
+  grossProfit: number | null;
 }
 
 export interface SalesMenu {
@@ -41,6 +46,8 @@ export interface SalesMenu {
   portions: number;
   sales: number;
   isActive: boolean;
+  /** sales − HPP sebelum voucher; null = tidak berhak, atau ada porsi yang HPP-nya belum diisi. */
+  grossProfit: number | null;
 }
 
 export interface SalesReport {
@@ -55,4 +62,6 @@ export interface SalesReport {
   pendingRefundDays: number;
   pendingRefundAmount: number;
   estimatedRefunds: number;
+  /** null = tidak berhak melihat laba. */
+  portionsWithoutCost: number | null;
 }
