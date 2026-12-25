@@ -139,19 +139,23 @@ const DateField: React.FC<{ value: string; onChange: (v: string) => void; label:
   );
 };
 
-const RangeModal: React.FC<{
+/** Pilih rentang tanggal bebas; dipakai juga di Laporan Penjualan. */
+export const RangeModal: React.FC<{
   visible: boolean;
   from: string;
   to: string;
+  maxDays?: number;
+  /** Tanggal akhir paling lambat (yyyy-MM-dd), mis. hari ini untuk laporan. */
+  maxDate?: string;
   onClose: () => void;
   onApply: (from: string, to: string) => void;
-}> = ({ visible, from, to, onClose, onApply }) => {
+}> = ({ visible, from, to, maxDays = MAX_RANGE_DAYS, maxDate, onClose, onApply }) => {
   const theme = useTheme();
   const [draftFrom, setDraftFrom] = useState(from);
   const [draftTo, setDraftTo] = useState(to);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(draftFrom) && /^\d{4}-\d{2}-\d{2}$/.test(draftTo);
   const span = valid ? daysBetween(draftFrom, draftTo) + 1 : 0;
-  const error = !valid ? 'Isi kedua tanggal.' : span < 1 ? 'Tanggal akhir sebelum tanggal awal.' : span > MAX_RANGE_DAYS ? `Maksimal ${MAX_RANGE_DAYS} hari.` : null;
+  const error = !valid ? 'Isi kedua tanggal.' : span < 1 ? 'Tanggal akhir sebelum tanggal awal.' : span > maxDays ? `Maksimal ${maxDays} hari.` : maxDate && draftTo > maxDate ? 'Tanggal akhir paling lambat hari ini.' : null;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onShow={() => { setDraftFrom(from); setDraftTo(to); }}>

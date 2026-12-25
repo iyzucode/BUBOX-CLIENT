@@ -39,7 +39,7 @@ interface OrderDetailPanelProps {
   onCancelDay: (day: OrderDay, order: OrderDetail) => void;
   onCancelOrder: (order: OrderDetail) => void;
   /** Tandai refund manual selesai untuk hari-hari ini. */
-  onMarkRefund: (dayIds: string[], order: OrderDetail) => void;
+  onMarkRefund: (dayIds: string[], order: OrderDetail, suggestedAmount: number) => void;
   /** Tandai pembayaran yang perlu ditinjau sudah dikembalikan. Tanpa ini tombolnya tidak tampil. */
   onMarkPaymentRefund?: (order: OrderDetail) => void;
 }
@@ -170,7 +170,7 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
             <ThemedText style={[styles.sectionTitle, muted]}>HARI KIRIM ({order.days.length})</ThemedText>
             <View style={styles.headActions}>
               {canManage && refundPendingDays.length > 1 ? (
-                <Pressable onPress={() => onMarkRefund(refundPendingDays.map((d) => d.id), order)} style={clickable}>
+                <Pressable onPress={() => onMarkRefund(refundPendingDays.map((d) => d.id), order, refundPendingDays.reduce((sum, d) => sum + (assignment(d.id)?.refundAmount ?? 0), 0))} style={clickable}>
                   <ThemedText style={[styles.small, styles.bold, { color: theme.primary }]}>Tandai semua direfund</ThemedText>
                 </Pressable>
               ) : null}
@@ -221,7 +221,7 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
                     <View style={styles.iconLine}>
                       <AdminIcon name="checkCircle" color={toneColors('success', isDark).text} size={16} />
                       <ThemedText style={[styles.small, styles.bold, { color: toneColors('success', isDark).text }]}>
-                        Sudah direfund · {formatRupiah(day.daySubtotal)}
+                        Sudah direfund · {formatRupiah(a.refundAmount)}
                       </ThemedText>
                     </View>
                     <ThemedText style={[styles.small, { color: toneColors('success', isDark).text }]}>
@@ -230,7 +230,7 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
                   </View>
                 ) : day.requiresManualRefund ? (
                   <ThemedText style={[styles.small, styles.bold, { color: theme.danger }]}>
-                    Refund manual tertunda · {formatRupiah(day.daySubtotal)}
+                    Refund manual tertunda · {formatRupiah(a?.refundAmount ?? day.daySubtotal)}
                   </ThemedText>
                 ) : null}
                 {day.cancelReason ? <ThemedText style={[styles.small, muted]}>Alasan: {day.cancelReason}</ThemedText> : null}
@@ -239,7 +239,7 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
                   <View style={styles.actions}>
                     {refundPending ? (
                       <Pressable
-                        onPress={() => onMarkRefund([day.id], order)}
+                        onPress={() => onMarkRefund([day.id], order, a?.refundAmount ?? 0)}
                         style={[styles.btn, clickable, { backgroundColor: theme.primary, borderColor: theme.primary }]}
                       >
                         <ThemedText style={[styles.btnText, { color: '#FFFFFF' }]}>Tandai direfund</ThemedText>

@@ -5,6 +5,11 @@ export function hasRole(roles: string[] | undefined, ...names: string[]): boolea
   return !!roles?.some((r) => names.includes(r.toLowerCase()));
 }
 
+/** Laporan Penjualan; sama dengan peran di SalesReportController. */
+export function canViewSalesReport(roles: string[] | undefined): boolean {
+  return hasRole(roles, 'admin', 'super admin', 'owner');
+}
+
 /** Hanya driver (tanpa peran kantor lain): di area admin cukup membuka Papan Antar miliknya. */
 export function isDriverOnly(roles: string[] | undefined): boolean {
   return hasRole(roles, 'driver') && !hasRole(roles, ...BACK_OFFICE_ROLES);

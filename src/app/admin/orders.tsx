@@ -56,7 +56,8 @@ type CancelTarget =
   | { kind: 'order'; orderId: string; label: string };
 /** Hari kirim yang akan diatur drivernya; bulk = dari bar aksi massal (pilihan dikosongkan setelah berhasil). */
 type DriverTarget = { ids: string[]; bulk: boolean };
-type RefundTarget = { ids: string[]; label: string; bulk: boolean };
+/** amount = saran nominal (jumlah semua hari); bisa diubah hanya bila satu hari kirim. */
+type RefundTarget = { ids: string[]; label: string; bulk: boolean; amount: number };
 type PaymentRefundTarget = { orderId: string; label: string; closesOrder: boolean };
 
 const EMPTY_SELECTION = new Map<string, AdminDayRow>();
@@ -297,11 +298,11 @@ export default function AdminOrdersScreen() {
     );
   };
 
-  const submitRefund = (note: string) => {
+  const submitRefund = (note: string, amount?: number) => {
     if (!refundTarget) return;
     const target = refundTarget;
     markRefunded.mutate(
-      { orderDayIds: target.ids, note: note || null },
+      { orderDayIds: target.ids, note: note || null, amount },
       {
         onSuccess: (res) => {
           setRefundTarget(null);
@@ -695,7 +696,7 @@ export default function AdminOrdersScreen() {
                 busy={bulkBusy}
                 onAdvance={bulkAdvance}
                 onAssignDriver={(ids) => setDriverTarget({ ids, bulk: true })}
-                onMarkRefund={(ids) => setRefundTarget({ ids, label: `${ids.length} hari kirim`, bulk: true })}
+                onMarkRefund={(ids) => setRefundTarget({ ids, label: `${ids.length} hari kirim`, bulk: true, amount: ids.reduce((sum, id) => sum + (selection.get(id)?.refundAmount ?? 0), 0) })}
                 onCancel={(ids) => setCancelTarget({ kind: 'days', orderDayIds: ids, label: `${ids.length} hari kirim` })}
                 onClear={clearSelection}
               />
@@ -730,7 +731,7 @@ export default function AdminOrdersScreen() {
               }}
               onAssignDriver={(r) => setDriverTarget({ ids: [r.orderDayId], bulk: false })}
               onMarkRefund={(r) =>
-                setRefundTarget({ ids: [r.orderDayId], label: `${shortOrderNumber(r.orderNumber)} · ${formatShortDate(r.deliveryDate)}`, bulk: false })
+                setRefundTarget({ ids: [r.orderDayId], label: `${shortOrderNumber(r.orderNumber)} · ${formatShortDate(r.deliveryDate)}`, bulk: false, amount: r.refundAmount })
               }
             />
           ) : (
@@ -827,8 +828,8 @@ export default function AdminOrdersScreen() {
             setCancelTarget({ kind: 'day', orderDayId: day.id, label: `${order.orderNumber} · ${formatShortDate(day.deliveryDate)}` })
           }
           onCancelOrder={(order) => setCancelTarget({ kind: 'order', orderId: order.id, label: order.orderNumber })}
-          onMarkRefund={(ids, order) =>
-            setRefundTarget({ ids, label: ids.length > 1 ? `${order.orderNumber} · ${ids.length} hari` : order.orderNumber, bulk: false })
+          onMarkRefund={(ids, order, amount) =>
+            setRefundTarget({ ids, label: ids.length > 1 ? `${order.orderNumber} · ${ids.length} hari` : order.orderNumber, bulk: false, amount })
           }
           onMarkPaymentRefund={(order) =>
             setPaymentRefundTarget({
@@ -869,7 +870,12 @@ export default function AdminOrdersScreen() {
       <ReasonModal
         visible={!!refundTarget}
         title="Tandai Sudah Direfund"
-        description={refundTarget ? `${refundTarget.label}. Pastikan dana sudah dikembalikan ke pelanggan di luar sistem.` : undefined}
+        amount={
+          refundTarget?.ids.length === 1
+            ? { label: 'Nominal yang dikembalikan', initial: refundTarget.amount, hint: 'Saran: harga menu setelah voucher, tanpa ongkir dan biaya layanan.' }
+            : undefined
+        }
+        description={refundTarget ? `${refundTarget.label}. ${refundTarget.ids.length > 1 ? `Tercatat ${formatRupiah(refundTarget.amount)} (harga menu setelah voucher). ` : ''}Pastikan dana sudah dikembalikan ke pelanggan di luar sistem.` : undefined}
         placeholder="Catatan (opsional), mis. Transfer BCA 14/11 ref 123"
         optional
         maxLength={300}

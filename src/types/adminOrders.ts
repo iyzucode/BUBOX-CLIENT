@@ -102,6 +102,8 @@ export interface AdminDayRow {
   refundPending: boolean;
   daySubtotal: number;
   refundedAt: string | null;
+  /** Nominal refund yang tercatat, atau saran (harga menu setelah voucher) bila belum tercatat. */
+  refundAmount: number;
   /** Pembayaran yang tadinya perlu ditinjau sudah dikembalikan (satu per pesanan). */
   paymentRefundedAt: string | null;
   needsDriver: boolean;
@@ -169,6 +171,8 @@ export interface AdminDayAssignment {
   refundedAt: string | null;
   refundedByName: string | null;
   refundNote: string | null;
+  /** Nominal refund yang tercatat, atau saran bila belum tercatat. */
+  refundAmount: number;
 }
 
 export interface AdminOrderDetail {

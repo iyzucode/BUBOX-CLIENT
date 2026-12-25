@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthStore } from '@/store/useAuthStore';
-import { isDriverOnly } from '@/features/auth/roles';
+import { canViewSalesReport, isDriverOnly } from '@/features/auth/roles';
 import { DRIVER_HOME } from '@/features/auth/useDriverAreaRedirect';
 import { useLogout } from '@/features/auth/useLogout';
 
@@ -40,6 +40,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-kitchen-validation', label: 'Validasi Dapur', path: '/admin/kitchen-validation', group: 'Operasional' },
   { id: 'admin-kitchen', label: 'Dapur', path: '/admin/kitchen', group: 'Operasional' },
   { id: 'admin-delivery-board', label: 'Papan Antar', path: '/admin/delivery-board', group: 'Operasional' },
+  { id: 'admin-sales-report', label: 'Penjualan', path: '/admin/sales-report', group: 'Laporan' },
   { id: 'admin-delivery-areas', label: 'Wilayah Antar', path: '/admin/delivery-areas', group: 'Pengantaran' },
   { id: 'admin-delivery-zones', label: 'Zona & Driver', path: '/admin/delivery-zones', group: 'Pengantaran' },
   { id: 'admin-outlets', label: 'Outlet', path: '/admin/outlets', group: 'Pengantaran' },
@@ -69,6 +70,16 @@ const SidebarIcon: React.FC<SidebarIconProps> = ({ name, color, size = 22 }) => 
           <line x1="9" y1="7" x2="15" y2="7" />
           <line x1="9" y1="11" x2="15" y2="11" />
           <line x1="9" y1="15" x2="13" y2="15" />
+        </svg>
+      );
+    }
+    if (name === 'admin-sales-report') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 3v18h17" />
+          <line x1="9" y1="17" x2="9" y2="12" />
+          <line x1="14" y1="17" x2="14" y2="7" />
+          <line x1="19" y1="17" x2="19" y2="10" />
         </svg>
       );
     }
@@ -424,7 +435,7 @@ export const AppSidebar: React.FC = () => {
   const currentNavItems = isAdminArea
     ? isDriverOnly(user?.roles)
       ? DRIVER_NAV_ITEMS
-      : ADMIN_NAV_ITEMS
+      : ADMIN_NAV_ITEMS.filter((item) => item.id !== 'admin-sales-report' || canViewSalesReport(user?.roles))
     : [
         ...CUSTOMER_NAV_ITEMS,
         ...(hasAdminRole

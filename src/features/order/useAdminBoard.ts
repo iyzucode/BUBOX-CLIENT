@@ -3,6 +3,7 @@ import { AxiosError } from 'axios';
 
 import { api } from '@/services/api';
 import { ApiErrorBody } from '@/services/apiError';
+import { saveBlobResponse } from '@/services/download';
 import type {
   AdminBoardParams,
   AdminBoardResult,
@@ -87,7 +88,7 @@ export const useBulkCancelDays = () => {
 
 export const useMarkDaysRefunded = () => {
   const queryClient = useQueryClient();
-  return useMutation<BulkActionResult, ApiError, { orderDayIds: string[]; note: string | null }>({
+  return useMutation<BulkActionResult, ApiError, { orderDayIds: string[]; note: string | null; amount?: number }>({
     mutationFn: async (data) => (await api.put<BulkActionResult>('/OrderAdmin/MarkDaysRefunded', data)).data,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.all }),
   });
@@ -110,21 +111,11 @@ const unpaged = (p: AdminBoardParams) => clean({ ...p, page: undefined, pageSize
 export const fetchKitchenSheet = async (params: AdminBoardParams) =>
   (await api.get<KitchenSheet>('/OrderAdmin/GetKitchenSheet', { params: unpaged(params) })).data;
 
-/** Unduh Excel (web). Nama file dari server (Content-Disposition), cadangan dari `fallbackName`. */
+/** Unduh Excel (web). */
 export const downloadBoardExport = async (kind: 'days' | 'orders', params: AdminBoardParams, fallbackName: string) => {
   const response = await api.get<Blob>(kind === 'days' ? '/OrderAdmin/ExportDays' : '/OrderAdmin/ExportOrders', {
     params: unpaged(params),
     responseType: 'blob',
   });
-  const disposition = String(response.headers['content-disposition'] ?? '');
-  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-  const fileName = match ? decodeURIComponent(match[1]) : fallbackName;
-
-  const blobUrl = URL.createObjectURL(response.data);
-  const link = document.createElement('a');
-  link.href = blobUrl;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-  return fileName;
+  return saveBlobResponse(response, fallbackName);
 };
