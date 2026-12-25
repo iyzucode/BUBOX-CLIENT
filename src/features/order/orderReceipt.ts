@@ -5,6 +5,7 @@ import { Brand } from '@/constants/theme';
 import { formatPercent, serviceFeeLabel } from '@/features/order/orderCharges';
 import { ORDER_STATUS_META, formatLongDateTime } from '@/features/order/orderStatus';
 import type { OrderDetail } from '@/types/order';
+import { saveImageFile } from '@/utils/imageFile';
 
 /**
  * Bukti pembayaran pesanan sebagai gambar JPG (web saja): digambar langsung ke <canvas>
@@ -265,10 +266,6 @@ export async function renderOrderReceipt(order: OrderDetail): Promise<Blob> {
   );
 }
 
-const isIOS = () =>
-  typeof navigator !== 'undefined' &&
-  (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-
 /**
  * Simpan bukti pembayaran sebagai JPG. iOS memakai share sheet (bisa "Simpan Gambar" ke Foto);
  * browser lain langsung mengunduh file. Mengembalikan false bila dibatalkan pengguna.
@@ -279,26 +276,5 @@ export async function saveOrderReceipt(order: OrderDetail): Promise<boolean> {
   const blob = await renderOrderReceipt(order);
   const fileName = `Bukti-${order.orderNumber}.jpg`;
 
-  if (isIOS() && typeof File !== 'undefined') {
-    const file = new File([blob], fileName, { type: 'image/jpeg' });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: fileName });
-        return true;
-      } catch (error) {
-        if ((error as Error)?.name === 'AbortError') return false;
-        // Gagal share: lanjut unduh biasa
-      }
-    }
-  }
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return true;
+  return saveImageFile(blob, fileName);
 }

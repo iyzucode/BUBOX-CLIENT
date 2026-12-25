@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 
 /**
- * Ikon garis untuk layar admin (Pesanan, Dapur, Validasi Dapur), gaya sama dengan ikon sidebar
- * (stroke 2, ujung bulat). Layar admin dipakai di web desktop; native memakai glyph cadangan.
+ * Ikon garis untuk layar admin (Pesanan, Dapur, Validasi Dapur) dan tombol QRIS di halaman pembayaran,
+ * gaya sama dengan ikon sidebar (stroke 2, ujung bulat). Native memakai glyph cadangan.
  */
 export type AdminIconName =
   | 'store'
@@ -31,6 +31,7 @@ export type AdminIconName =
   | 'sortDown'
   | 'printer'
   | 'download'
+  | 'share'
   | 'bell'
   | 'refresh'
   | 'map'
@@ -63,6 +64,7 @@ const FALLBACK: Record<AdminIconName, string> = {
   sortDown: '▼',
   printer: '⎙',
   download: '↓',
+  share: '↗',
   bell: '!',
   refresh: '⟳',
   map: '▦',
@@ -181,6 +183,15 @@ const paths = (name: AdminIconName) => {
       );
     case 'download':
       return <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />;
+    case 'share':
+      return (
+        <>
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="6" cy="12" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+        </>
+      );
     case 'bell':
       return (
         <>

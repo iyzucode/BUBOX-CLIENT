@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -7,35 +7,44 @@ import * as WebBrowser from 'expo-web-browser';
 import { ThemedText } from '@/components/themed-text';
 import { OrderBreakdown } from '@/components/order/OrderBreakdown';
 import { StatusBadge } from '@/components/order/StatusBadge';
+import { AdminIcon } from '@/components/ui/AdminIcon';
 import { ScreenHeaderBar } from '@/components/ui/ScreenHeaderBar';
 import { Brand } from '@/constants/theme';
 import { useThemeContext } from '@/context/ThemeContext';
 import { formatRupiah, toneColors } from '@/features/order/orderStatus';
+import { renderQrisImage } from '@/features/order/qrisImage';
 import { formatCountdown, useCountdown } from '@/features/order/useCountdown';
 import { useCancelOrder, useOrderDetail, usePaymentStatus } from '@/features/order/useOrders';
 import { useCustomerLayout } from '@/hooks/use-customer-layout';
 import { getApiErrorMessage } from '@/services/apiError';
+import type { OrderDetail } from '@/types/order';
 import { confirmAction, showAlert } from '@/utils/alert';
+import { downloadBlob, saveImageFile, shareImageFile } from '@/utils/imageFile';
 
 const PAID_STATUSES = ['PAID', 'IN_PROGRESS', 'COMPLETED'];
 
-/** Simpan gambar QR. Web: unduh file; bila diblokir (CORS), buka di tab baru. Ponsel: buka di browser. */
-async function saveQrImage(url: string, orderNumber: string) {
+const qrisFileName = (order: OrderDetail) => `QRIS-${order.orderNumber}.png`;
+
+/** Simpan gambar QRIS. Web: unduh PNG (iOS: lewat share sheet). Ponsel: buka gambar QR di browser. */
+async function saveQris(order: OrderDetail) {
   if (Platform.OS !== 'web') {
-    await WebBrowser.openBrowserAsync(url);
+    if (order.payment?.qrUrl) await WebBrowser.openBrowserAsync(order.payment.qrUrl);
     return;
   }
-  try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const blobUrl = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = `QRIS-${orderNumber}.png`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-  } catch {
-    window.open(url, '_blank', 'noopener');
+  await saveImageFile(await renderQrisImage(order), qrisFileName(order));
+}
+
+/** Bagikan gambar QRIS lewat menu bagikan perangkat. Bila tidak didukung browser, gambarnya diunduh. */
+async function shareQris(order: OrderDetail) {
+  const message = `QRIS LUANNA ${order.orderNumber} · ${formatRupiah(order.grandTotal)}`;
+  if (Platform.OS !== 'web') {
+    await Share.share({ message: `${message}\n${order.payment?.qrUrl ?? ''}`.trim() });
+    return;
+  }
+  const image = await renderQrisImage(order);
+  if ((await shareImageFile(image, qrisFileName(order), message)) === 'unsupported') {
+    downloadBlob(image, qrisFileName(order));
+    showAlert('Gambar QRIS Diunduh', 'Browser ini belum mendukung menu bagikan. Kirim gambarnya dari folder unduhan.');
   }
 }
 
@@ -55,7 +64,7 @@ export default function PaymentScreen() {
 
   const cancelOrder = useCancelOrder();
   const remaining = useCountdown(order?.paymentDueAt);
-  const [isSaving, setIsSaving] = useState(false);
+  const [qrAction, setQrAction] = useState<'share' | 'save' | null>(null);
 
   const cardBg = isDark ? '#18181B' : '#FFFFFF';
   const goHome = () => router.replace('/');
@@ -72,13 +81,15 @@ export default function PaymentScreen() {
     );
   };
 
-  const handleSave = async () => {
-    if (!order?.payment?.qrUrl) return;
-    setIsSaving(true);
+  const runQrAction = async (action: 'share' | 'save') => {
+    if (!order?.payment || qrAction) return;
+    setQrAction(action);
     try {
-      await saveQrImage(order.payment.qrUrl, order.orderNumber);
+      await (action === 'share' ? shareQris(order) : saveQris(order));
+    } catch {
+      showAlert(action === 'share' ? 'Gagal Membagikan' : 'Gagal Menyimpan', 'Gambar QRIS tidak dapat dibuat. Coba lagi.', { tone: 'error' });
     } finally {
-      setIsSaving(false);
+      setQrAction(null);
     }
   };
 
@@ -183,26 +194,36 @@ export default function PaymentScreen() {
             </View>
           </View>
 
-          <Pressable
-            onPress={handleSave}
-            disabled={!qrUrl || expired || isSaving}
-            accessibilityRole="button"
-            accessibilityLabel="Simpan gambar QR"
-            style={({ pressed }) => [
-              styles.actionBtn,
-              {
-                backgroundColor: isDark ? '#2A2A2E' : Brand.navy,
-                opacity: !qrUrl || expired ? 0.5 : pressed ? 0.85 : 1,
-              },
-              styles.clickable,
-            ]}
-          >
-            {isSaving ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <ThemedText style={styles.actionBtnText}>Simpan</ThemedText>
-            )}
-          </Pressable>
+          <View style={styles.qrActions}>
+            {([
+              ['share', 'share', 'Bagikan', 'Bagikan gambar QRIS'],
+              ['save', 'download', 'Simpan', 'Simpan gambar QRIS'],
+            ] as const).map(([action, icon, label, a11yLabel]) => (
+              <Pressable
+                key={action}
+                onPress={() => runQrAction(action)}
+                disabled={!qrUrl || expired || qrAction !== null}
+                accessibilityRole="button"
+                accessibilityLabel={a11yLabel}
+                hitSlop={{ top: 5, bottom: 5 }}
+                style={({ pressed }) => [
+                  styles.qrActionBtn,
+                  {
+                    backgroundColor: isDark ? '#2A2A2E' : Brand.navy,
+                    opacity: !qrUrl || expired ? 0.5 : pressed ? 0.85 : 1,
+                  },
+                  styles.clickable,
+                ]}
+              >
+                {qrAction === action ? (
+                  <ActivityIndicator size={16} color="#FFFFFF" />
+                ) : (
+                  <AdminIcon name={icon} size={16} color="#FFFFFF" />
+                )}
+                <ThemedText style={styles.qrActionText}>{label}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
 
           <Pressable
             onPress={handleCancel}
@@ -298,6 +319,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Bagikan & Simpan berdampingan; jarak bawah memisahkannya dari Batalkan Pesanan
+  qrActions: { flexDirection: 'row', gap: 12, width: '100%', maxWidth: 380, marginBottom: 12 },
+  qrActionBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: 17,
+    flexDirection: 'row',
+    gap: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrActionText: { color: '#FFFFFF', fontSize: 13, lineHeight: 18, fontWeight: '600' },
   actionBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   waitingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
   primaryBtn: {
