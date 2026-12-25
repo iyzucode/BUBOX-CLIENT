@@ -4,23 +4,26 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { ThemedText } from '@/components/themed-text';
 import { DeliveryBoard } from '@/components/order/DeliveryBoard';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { isDriverOnly } from '@/features/auth/roles';
 import { addDaysKey } from '@/features/order/adminBoardUtils';
 import { toDateKey } from '@/features/order/dateUtils';
 import { formatLongDate } from '@/features/order/orderStatus';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuthStore } from '@/store/useAuthStore';
 
 const clickable = Platform.select({ web: { cursor: 'pointer' as const } }) ?? {};
 
-/** Papan Antar: kiriman satu tanggal dikelompokkan per driver, untuk penugasan & keberangkatan. */
+/** Papan Antar: kiriman satu tanggal per driver, untuk penugasan & keberangkatan. Driver hanya melihat miliknya. */
 export default function AdminDeliveryBoardScreen() {
   const theme = useTheme();
   const today = toDateKey(new Date());
   const [date, setDate] = useState(today);
   const strong = { color: theme.text };
+  const driverOnly = useAuthStore((s) => isDriverOnly(s.user?.roles));
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
-      <ScreenHeader title="Papan Antar" subtitle="Kiriman per driver untuk satu tanggal" fallbackHref="/admin" />
+      <ScreenHeader title="Papan Antar" subtitle={driverOnly ? 'Kiriman yang ditugaskan kepada Anda' : 'Kiriman per driver untuk satu tanggal'} fallbackHref={driverOnly ? '/' : '/admin'} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={[styles.dayNav, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Pressable onPress={() => setDate((d) => addDaysKey(d, -1))} style={[styles.navBtn, clickable]} accessibilityLabel="Hari sebelumnya">

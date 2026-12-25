@@ -1,0 +1,11 @@
+/** Peran yang boleh melihat seluruh area admin; harus sama dengan OrderActor.IsDriverOnly di server. */
+const BACK_OFFICE_ROLES = ['admin', 'super admin', 'owner', 'kitchen'];
+
+export function hasRole(roles: string[] | undefined, ...names: string[]): boolean {
+  return !!roles?.some((r) => names.includes(r.toLowerCase()));
+}
+
+/** Hanya driver (tanpa peran kantor lain): di area admin cukup membuka Papan Antar miliknya. */
+export function isDriverOnly(roles: string[] | undefined): boolean {
+  return hasRole(roles, 'driver') && !hasRole(roles, ...BACK_OFFICE_ROLES);
+}

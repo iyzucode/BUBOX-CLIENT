@@ -12,6 +12,8 @@ import { ThemedText } from '@/components/themed-text';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthStore } from '@/store/useAuthStore';
+import { isDriverOnly } from '@/features/auth/roles';
+import { DRIVER_HOME } from '@/features/auth/useDriverAreaRedirect';
 import { useLogout } from '@/features/auth/useLogout';
 
 interface NavItem {
@@ -48,6 +50,9 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-cutoff', label: 'Cutoff', path: '/admin/cutoff', group: 'Pengaturan' },
   { id: 'admin-payment', label: 'Pembayaran', path: '/admin/payment', group: 'Pengaturan' },
 ];
+
+/** Driver hanya memakai Papan Antar; layar admin lain tidak ditampilkan. */
+const DRIVER_NAV_ITEMS = ADMIN_NAV_ITEMS.filter((item) => item.path === DRIVER_HOME);
 
 interface SidebarIconProps {
   name: string;
@@ -417,7 +422,9 @@ export const AppSidebar: React.FC = () => {
   };
 
   const currentNavItems = isAdminArea
-    ? ADMIN_NAV_ITEMS
+    ? isDriverOnly(user?.roles)
+      ? DRIVER_NAV_ITEMS
+      : ADMIN_NAV_ITEMS
     : [
         ...CUSTOMER_NAV_ITEMS,
         ...(hasAdminRole

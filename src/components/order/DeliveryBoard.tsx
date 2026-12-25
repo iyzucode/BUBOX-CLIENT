@@ -4,6 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-
 import { ThemedText } from '@/components/themed-text';
 import { StatusBadge } from '@/components/order/StatusBadge';
 import { PickerItem, SelectModalPicker } from '@/components/ui/SelectModalPicker';
+import { hasRole, isDriverOnly } from '@/features/auth/roles';
 import { useDrivers, useSetDayDriver } from '@/features/delivery/useDelivery';
 import { DAY_STATUS_META, nextDayStatus } from '@/features/order/orderStatus';
 import { useDailyDeliveries, useUpdateDayStatus } from '@/features/order/useOrders';
@@ -11,12 +12,13 @@ import { useTheme } from '@/hooks/use-theme';
 import { getApiErrorMessage } from '@/services/apiError';
 import { useAuthStore } from '@/store/useAuthStore';
 import { AssignmentSource } from '@/types/delivery';
-import { DailyOrderDay } from '@/types/order';
+import { DailyOrderDay, OrderDayStatusCode } from '@/types/order';
 import { confirmAction, showAlert } from '@/utils/alert';
 
 const FOLLOW_ZONE = '__zone__';
 const UNASSIGNED_KEY = '__unassigned__';
-const MANAGER_ROLES = ['admin', 'super admin'];
+/** Langkah yang boleh dilakukan driver, dan hanya untuk kirimannya sendiri (server menolak selain itu). */
+const DRIVER_STEPS: OrderDayStatusCode[] = ['OUT_FOR_DELIVERY', 'DELIVERED'];
 
 const SOURCE_LABEL: Record<AssignmentSource, string> = {
   ZONE: 'otomatis dari zona',
@@ -40,11 +42,14 @@ interface Props {
 /**
  * Kiriman harian dikelompokkan per driver. "Belum ada driver" selalu di atas supaya tidak terlewat.
  * Admin bisa memindahkan satu/lebih kiriman ke driver lain (manual menang atas zona) sampai kiriman berangkat.
+ * Driver hanya menerima kirimannya sendiri dari server.
  */
 export const DeliveryBoard: React.FC<Props> = ({ date }) => {
   const theme = useTheme();
-  const roles = useAuthStore((s) => s.user?.roles);
-  const canAssign = !!roles?.some((r) => MANAGER_ROLES.includes(r.toLowerCase()));
+  const user = useAuthStore((s) => s.user);
+  const canAssign = hasRole(user?.roles, 'admin', 'super admin');
+  const isDriver = hasRole(user?.roles, 'driver');
+  const driverOnly = isDriverOnly(user?.roles);
 
   const deliveries = useDailyDeliveries(date);
   const drivers = useDrivers(canAssign);
@@ -128,8 +133,15 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
     );
   };
 
-  const handleAdvance = (day: DailyOrderDay) => {
+  /** Status berikutnya yang boleh dijalankan pengguna ini untuk kiriman tersebut (null = tanpa tombol). */
+  const allowedNext = (day: DailyOrderDay): OrderDayStatusCode | null => {
     const next = nextDayStatus(day.statusCode, day.fulfillmentType);
+    if (!next || canAssign) return next;
+    return isDriver && day.driverUserId === user?.id && DRIVER_STEPS.includes(next) ? next : null;
+  };
+
+  const handleAdvance = (day: DailyOrderDay) => {
+    const next = allowedNext(day);
     if (!next) return;
     updateStatus.mutate(
       { orderDayId: day.orderDayId, statusCode: next },
@@ -159,12 +171,16 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
         <View style={styles.rowBetween}>
           <ThemedText style={[styles.sectionTitle, strong]}>🛵 Kiriman</ThemedText>
           <ThemedText style={[styles.small, muted]}>
-            {total} kiriman · {driverCount} driver
+            {total} kiriman{driverOnly ? '' : ` · ${driverCount} driver`}
           </ThemedText>
         </View>
         {unassignedCount > 0 ? (
           <ThemedText style={[styles.small, styles.bold, { color: theme.warning }]}>
             ⚠ {unassignedCount} kiriman belum punya driver. Pilih driver atau pasang driver di zonanya.
+          </ThemedText>
+        ) : driverOnly ? (
+          <ThemedText style={[styles.small, muted]}>
+            {total > 0 ? 'Hanya kiriman yang ditugaskan kepada Anda.' : 'Belum ada kiriman untuk Anda di tanggal ini.'}
           </ThemedText>
         ) : total > 0 ? (
           <ThemedText style={[styles.small, { color: theme.success }]}>✓ Semua kiriman sudah punya driver.</ThemedText>
@@ -204,7 +220,7 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
             </View>
 
             {group.days.map((day) => {
-              const next = nextDayStatus(day.statusCode, day.fulfillmentType);
+              const next = allowedNext(day);
               const dispatched = day.assignmentSource === 'DISPATCHED';
               const isSelected = selected.has(day.orderDayId);
               const statusBusy = busyStatusId === day.orderDayId;
