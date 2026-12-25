@@ -93,6 +93,15 @@ export const useMarkDaysRefunded = () => {
   });
 };
 
+/** Tutup pembayaran yang "perlu ditinjau": uangnya sudah dikembalikan di luar sistem. */
+export const useMarkPaymentRefunded = () => {
+  const queryClient = useQueryClient();
+  return useMutation<{ message: string }, ApiError, { orderId: string; note: string | null }>({
+    mutationFn: async (data) => (await api.put<{ message: string }>('/OrderAdmin/MarkPaymentRefunded', data)).data,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.all }),
+  });
+};
+
 // ---------- Ekspor & lembar dapur ----------
 
 /** Parameter daftar tanpa paging (ekspor & cetak mengambil semua baris sesuai filter, tab, dan urutan). */

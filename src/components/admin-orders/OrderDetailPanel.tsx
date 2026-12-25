@@ -40,12 +40,14 @@ interface OrderDetailPanelProps {
   onCancelOrder: (order: OrderDetail) => void;
   /** Tandai refund manual selesai untuk hari-hari ini. */
   onMarkRefund: (dayIds: string[], order: OrderDetail) => void;
+  /** Tandai pembayaran yang perlu ditinjau sudah dikembalikan. Tanpa ini tombolnya tidak tampil. */
+  onMarkPaymentRefund?: (order: OrderDetail) => void;
 }
 
 /** Panel kanan: detail pesanan lengkap + aksi per hari, tanpa meninggalkan daftar. */
 export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
   orderId, focusDayId, canManage, canAdvance, busyDayId, onClose, onAdvanceDay, onAssignDriver, onCancelDay, onCancelOrder,
-  onMarkRefund,
+  onMarkRefund, onMarkPaymentRefund,
 }) => {
   const theme = useTheme();
   const { isDark } = useThemeContext();
@@ -64,6 +66,9 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
     const isDelivery = order.fulfillmentType === 'DELIVERY';
     const unpaid = order.statusCode === 'AWAITING_PAYMENT';
     const activeDeliveryDays = order.days.filter((d) => ['CONFIRMED', 'PREPARING', 'READY'].includes(d.statusCode));
+    // Uang masuk untuk pesanan yang sudah ditutup: paidAt hanya ada di pembayaran, bukan di pesanan
+    const latePaidAt = order.paidAt ? null : order.payment?.paidAt ?? null;
+    const paidOrRunning = ['PAID', 'IN_PROGRESS', 'COMPLETED'].includes(order.statusCode);
     const refundPendingDays = order.days.filter((d) => d.requiresManualRefund && !assignment(d.id)?.refundedAt);
 
     return (
@@ -92,10 +97,37 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
               <ThemedText style={[styles.small, { color: toneColors('warning', isDark).text }]}>
                 {data.paymentReviewNote ?? 'Nominal tidak cocok.'} Cocokkan dengan dashboard Midtrans.
               </ThemedText>
+              {canManage && onMarkPaymentRefund && !paidOrRunning ? (
+                <View style={styles.actions}>
+                  <Pressable
+                    onPress={() => onMarkPaymentRefund(order)}
+                    accessibilityRole="button"
+                    style={[styles.btn, clickable, { backgroundColor: theme.primary, borderColor: theme.primary }]}
+                  >
+                    <ThemedText style={[styles.btnText, { color: '#FFFFFF' }]}>Tandai direfund</ThemedText>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          ) : data.paymentRefundedAt ? (
+            <View style={[styles.alert, { backgroundColor: toneColors('success', isDark).bg }]}>
+              <View style={styles.iconLine}>
+                <AdminIcon name="checkCircle" color={toneColors('success', isDark).text} size={16} />
+                <ThemedText style={[styles.small, styles.bold, { color: toneColors('success', isDark).text }]}>Pembayaran sudah direfund</ThemedText>
+              </View>
+              <ThemedText style={[styles.small, { color: toneColors('success', isDark).text }]}>
+                {formatDateTime(data.paymentRefundedAt)}
+                {data.paymentRefundedByName ? ` · ${data.paymentRefundedByName}` : ''}
+                {data.paymentRefundNote ? ` · ${data.paymentRefundNote}` : ''}
+              </ThemedText>
             </View>
           ) : null}
           <ThemedText style={[styles.body, strong]}>
-            {order.paidAt ? `Lunas · ${formatDateTime(order.paidAt)}` : unpaid ? `Menunggu bayar · batas ${formatTime(order.paymentDueAt)}` : 'Tidak dibayar'}
+            {order.paidAt
+              ? `Lunas · ${formatDateTime(order.paidAt)}`
+              : latePaidAt
+                ? `Uang masuk · ${formatDateTime(latePaidAt)}`
+                : unpaid ? `Menunggu bayar · batas ${formatTime(order.paymentDueAt)}` : 'Tidak dibayar'}
           </ThemedText>
         </View>
 

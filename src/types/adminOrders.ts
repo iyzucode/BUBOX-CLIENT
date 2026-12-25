@@ -102,6 +102,8 @@ export interface AdminDayRow {
   refundPending: boolean;
   daySubtotal: number;
   refundedAt: string | null;
+  /** Pembayaran yang tadinya perlu ditinjau sudah dikembalikan (satu per pesanan). */
+  paymentRefundedAt: string | null;
   needsDriver: boolean;
   needsAttention: boolean;
 }
@@ -131,6 +133,8 @@ export interface AdminOrderRow {
   refundPendingDays: number;
   refundPendingAmount: number;
   refundedDays: number;
+  /** Pembayaran yang tadinya perlu ditinjau sudah dikembalikan. */
+  paymentRefundedAt: string | null;
   needsDriverDays: number;
   needsAttention: boolean;
 }
@@ -174,6 +178,9 @@ export interface AdminOrderDetail {
   customerPhone: string | null;
   paymentNeedsReview: boolean;
   paymentReviewNote: string | null;
+  paymentRefundedAt: string | null;
+  paymentRefundedByName: string | null;
+  paymentRefundNote: string | null;
   assignments: AdminDayAssignment[];
 }
 

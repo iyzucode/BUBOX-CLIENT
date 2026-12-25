@@ -87,6 +87,7 @@ export function dayStatusNote(row: AdminDayRow): StatusNote | null {
   if (row.refundPending) return { text: `Refund ${formatRupiah(row.daySubtotal)} tertunda`, tone: 'danger' };
   if (row.requiresManualRefund && row.refundedAt) return { text: `Direfund ${formatShortDateTime(row.refundedAt)}`, tone: 'success' };
   if (row.paymentNeedsReview) return { text: 'Pembayaran perlu ditinjau', tone: 'warning' };
+  if (row.paymentRefundedAt) return { text: `Direfund ${formatShortDateTime(row.paymentRefundedAt)}`, tone: 'success' };
   if (row.orderStatus === 'AWAITING_PAYMENT') return { text: `Batas bayar ${formatTime(row.paymentDueAt)}`, tone: 'warning' };
   if (row.needsDriver) return { text: 'Belum ada driver', tone: 'warning' };
   switch (row.dayStatus) {
@@ -109,9 +110,16 @@ export function dayStatusNote(row: AdminDayRow): StatusNote | null {
 
 /** Ringkasan pembayaran per pesanan (QRIS, dibayar penuh). */
 export function paymentSummary(row: AdminOrderRow): { title: string; note: string; tone: StatusTone } {
-  if (row.paymentNeedsReview) return { title: 'Perlu ditinjau', note: 'Nominal QRIS tidak cocok', tone: 'warning' };
+  if (row.paymentNeedsReview) {
+    // Masih menunggu bayar = nominalnya tidak cocok; selain itu uang masuk setelah pesanan ditutup
+    const note = row.orderStatus === 'AWAITING_PAYMENT' ? 'Nominal QRIS tidak cocok' : 'Dibayar setelah ditutup';
+    return { title: 'Perlu ditinjau', note, tone: 'warning' };
+  }
   if (row.refundPendingDays > 0) {
     return { title: 'Refund manual', note: `${formatRupiah(row.refundPendingAmount)} tertunda`, tone: 'danger' };
+  }
+  if (row.paymentRefundedAt) {
+    return { title: 'Direfund', note: formatShortDateTime(row.paymentRefundedAt), tone: 'success' };
   }
   switch (row.orderStatus) {
     case 'AWAITING_PAYMENT':

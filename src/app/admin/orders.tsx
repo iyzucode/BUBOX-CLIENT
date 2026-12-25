@@ -29,7 +29,7 @@ import {
 import { boardUrlParams, readBoardUrlState } from '@/features/order/boardUrlState';
 import { toDateKey } from '@/features/order/dateUtils';
 import { buildKitchenSheetHtml, printHtml } from '@/features/order/kitchenSheetPrint';
-import { formatShortDate, nextDayStatus } from '@/features/order/orderStatus';
+import { formatRupiah, formatShortDate, nextDayStatus } from '@/features/order/orderStatus';
 import {
   downloadBoardExport,
   fetchKitchenSheet,
@@ -39,6 +39,7 @@ import {
   useBulkCancelDays,
   useBulkDayStatus,
   useMarkDaysRefunded,
+  useMarkPaymentRefunded,
 } from '@/features/order/useAdminBoard';
 import { useCancelDayByAdmin, useCancelOrderByAdmin, useUpdateDayStatus } from '@/features/order/useOrders';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -56,6 +57,7 @@ type CancelTarget =
 /** Hari kirim yang akan diatur drivernya; bulk = dari bar aksi massal (pilihan dikosongkan setelah berhasil). */
 type DriverTarget = { ids: string[]; bulk: boolean };
 type RefundTarget = { ids: string[]; label: string; bulk: boolean };
+type PaymentRefundTarget = { orderId: string; label: string; closesOrder: boolean };
 
 const EMPTY_SELECTION = new Map<string, AdminDayRow>();
 const ZONE_DRIVER = '__ZONE__';
@@ -110,6 +112,7 @@ export default function AdminOrdersScreen() {
   const [driverTarget, setDriverTarget] = useState<DriverTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
   const [refundTarget, setRefundTarget] = useState<RefundTarget | null>(null);
+  const [paymentRefundTarget, setPaymentRefundTarget] = useState<PaymentRefundTarget | null>(null);
   const [selectionState, setSelectionState] = useState({ key: '', rows: EMPTY_SELECTION });
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -229,6 +232,7 @@ export default function AdminOrdersScreen() {
   const bulkStatus = useBulkDayStatus();
   const bulkCancel = useBulkCancelDays();
   const markRefunded = useMarkDaysRefunded();
+  const markPaymentRefunded = useMarkPaymentRefunded();
   const drivers = useDrivers(isManager && driverTarget != null);
   const activity = useBoardActivity(seenAt, true);
   const busyDayId = updateStatus.isPending ? updateStatus.variables?.orderDayId ?? null : null;
@@ -266,7 +270,8 @@ export default function AdminOrdersScreen() {
   };
   const reviewPayments = () => {
     setFilters((f) => ({ ...f, payments: ['REVIEW'] }));
-    chooseTab('ALL');
+    // Bukan tab "Semua": pesanan yang dibayar setelah ditutup berstatus batal, jadi tidak tampil di sana
+    chooseTab('ATTENTION');
   };
 
   const reportBulk = (title: string, res: { succeeded: number; failed: { orderNumber: string | null; message: string }[] }, doneText: string) =>
@@ -303,6 +308,17 @@ export default function AdminOrdersScreen() {
           if (target.bulk) clearSelection();
           if (res.failed.length > 0 || target.ids.length > 1) reportBulk('Refund Ditandai', res, 'ditandai sudah direfund');
         },
+        onError: (error) => showAlert('Gagal Menandai Refund', getApiErrorMessage(error, 'Refund tidak dapat ditandai.'), { tone: 'error' }),
+      }
+    );
+  };
+
+  const submitPaymentRefund = (note: string) => {
+    if (!paymentRefundTarget) return;
+    markPaymentRefunded.mutate(
+      { orderId: paymentRefundTarget.orderId, note: note || null },
+      {
+        onSuccess: () => setPaymentRefundTarget(null),
         onError: (error) => showAlert('Gagal Menandai Refund', getApiErrorMessage(error, 'Refund tidak dapat ditandai.'), { tone: 'error' }),
       }
     );
@@ -814,6 +830,13 @@ export default function AdminOrdersScreen() {
           onMarkRefund={(ids, order) =>
             setRefundTarget({ ids, label: ids.length > 1 ? `${order.orderNumber} · ${ids.length} hari` : order.orderNumber, bulk: false })
           }
+          onMarkPaymentRefund={(order) =>
+            setPaymentRefundTarget({
+              orderId: order.id,
+              label: `${order.orderNumber} · ${formatRupiah(order.grandTotal)}`,
+              closesOrder: order.statusCode === 'AWAITING_PAYMENT',
+            })
+          }
         />
       ) : null}
 
@@ -855,6 +878,24 @@ export default function AdminOrdersScreen() {
         isSubmitting={markRefunded.isPending}
         onCancel={() => setRefundTarget(null)}
         onSubmit={submitRefund}
+      />
+
+      <ReasonModal
+        visible={!!paymentRefundTarget}
+        title="Tandai Pembayaran Direfund"
+        description={
+          paymentRefundTarget
+            ? `${paymentRefundTarget.label}. Pastikan dana sudah dikembalikan ke pelanggan di luar sistem.${paymentRefundTarget.closesOrder ? ' Pesanan ini ikut dibatalkan.' : ''} Tidak bisa diurungkan.`
+            : undefined
+        }
+        placeholder="Catatan (opsional), mis. Transfer BCA 14/11 ref 123"
+        optional
+        maxLength={300}
+        tone="primary"
+        confirmLabel="Tandai direfund"
+        isSubmitting={markPaymentRefunded.isPending}
+        onCancel={() => setPaymentRefundTarget(null)}
+        onSubmit={submitPaymentRefund}
       />
     </View>
   );
