@@ -67,6 +67,14 @@ export function formatCompactRupiah(value: number): string {
 export const formatSignedRupiah = (value: number) =>
   value < 0 ? `−${formatRupiah(-value)}` : formatRupiah(value || 0); // || 0: −0 tidak tampil sebagai "-0"
 
+/** Periode beserta tahunnya: "1 – 31 Okt 2026", "20 Des 2026 – 5 Jan 2027", atau "6 Nov 2026". */
+export const formatPeriod = (from: string, to: string) => {
+  const [y1, y2] = [from.slice(0, 4), to.slice(0, 4)];
+  return y1 === y2
+    ? `${formatDateRange(from, to)} ${y1}`
+    : `${formatDateRange(from, from)} ${y1} – ${formatDateRange(to, to)} ${y2}`;
+};
+
 /** Laba terhadap penjualan, mis. "45%"; "–" bila tidak ada penjualan. */
 export const formatMargin = (profit: number, sales: number) =>
   sales <= 0 ? '–' : `${Math.round((profit / sales) * 100)}%`.replace('-', '−');

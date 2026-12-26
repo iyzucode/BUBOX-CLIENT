@@ -86,6 +86,8 @@ function RootLayoutContent() {
             <Stack.Screen name="admin/orders" />
             <Stack.Screen name="admin/sales-report" />
             <Stack.Screen name="admin/menu-costs" />
+            <Stack.Screen name="admin/book-closing" />
+            <Stack.Screen name="admin/book-closing-detail" />
             <Stack.Screen name="admin/delivery-board" />
             <Stack.Screen name="admin/kitchen-validation" />
             <Stack.Screen name="admin/kitchen" />

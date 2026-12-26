@@ -42,6 +42,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-delivery-board', label: 'Papan Antar', path: '/admin/delivery-board', group: 'Operasional' },
   { id: 'admin-sales-report', label: 'Penjualan', path: '/admin/sales-report', group: 'Laporan' },
   { id: 'admin-menu-costs', label: 'HPP Menu', path: '/admin/menu-costs', group: 'Laporan' },
+  { id: 'admin-book-closing', label: 'Tutup Buku', path: '/admin/book-closing', group: 'Laporan' },
   { id: 'admin-delivery-areas', label: 'Wilayah Antar', path: '/admin/delivery-areas', group: 'Pengantaran' },
   { id: 'admin-delivery-zones', label: 'Zona & Driver', path: '/admin/delivery-zones', group: 'Pengantaran' },
   { id: 'admin-outlets', label: 'Outlet', path: '/admin/outlets', group: 'Pengantaran' },
@@ -57,6 +58,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
 const NAV_ACCESS: Record<string, (roles: string[] | undefined) => boolean> = {
   'admin-sales-report': canViewSalesReport,
   'admin-menu-costs': canViewProfit,
+  'admin-book-closing': canViewProfit,
 };
 
 /** Driver hanya memakai Papan Antar; layar admin lain tidak ditampilkan. */
@@ -87,6 +89,15 @@ const SidebarIcon: React.FC<SidebarIconProps> = ({ name, color, size = 22 }) => 
           <line x1="9" y1="17" x2="9" y2="12" />
           <line x1="14" y1="17" x2="14" y2="7" />
           <line x1="19" y1="17" x2="19" y2="10" />
+        </svg>
+      );
+    }
+    if (name === 'admin-book-closing') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z" />
+          <path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />
+          <polyline points="8.5 9.5 11 12 15.5 7" />
         </svg>
       );
     }

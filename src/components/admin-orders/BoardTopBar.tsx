@@ -110,7 +110,7 @@ export const BoardTopBar: React.FC<BoardTopBarProps> = ({ basis, onBasisChange, 
 };
 
 /** Input tanggal: <input type="date"> di web (admin selalu web), teks yyyy-mm-dd di aplikasi. */
-const DateField: React.FC<{ value: string; onChange: (v: string) => void; label: string }> = ({ value, onChange, label }) => {
+export const DateField: React.FC<{ value: string; onChange: (v: string) => void; label: string; min?: string; max?: string }> = ({ value, onChange, label, min, max }) => {
   const theme = useTheme();
   const style = { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement };
   return (
@@ -120,6 +120,8 @@ const DateField: React.FC<{ value: string; onChange: (v: string) => void; label:
         React.createElement('input', {
           type: 'date',
           value,
+          min,
+          max,
           onChange: (e: { target: { value: string } }) => onChange(e.target.value),
           'aria-label': label,
           style: {
