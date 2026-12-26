@@ -38,6 +38,9 @@ interface MultiDateCalendarModalProps {
   filledDateKeys?: string[];
 }
 
+/** Jumlah hari pada tombol pilihan cepat. */
+const QUICK_DAY_COUNTS = [7, 10, 30];
+
 const WEEKDAY_HEADERS = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
 
 interface CalendarCell {
@@ -316,7 +319,7 @@ export const MultiDateCalendarModal: React.FC<MultiDateCalendarModalProps> = ({
     }
   };
 
-  // Quick Preset (+7 hari / +30 hari)
+  // Pilihan cepat: sejumlah hari berurutan mulai tanggal paling awal yang bisa dipesan
   const handleQuickPreset = (count: number) => {
     const start = new Date(minDate);
     const newKeys: string[] = [];
@@ -647,43 +650,28 @@ export const MultiDateCalendarModal: React.FC<MultiDateCalendarModalProps> = ({
                 PILIHAN CEPAT
               </ThemedText>
 
-              {/* Row with +7 hari and +30 hari */}
               <View style={styles.quickSelectRow}>
-                <Pressable
-                  onPress={() => handleQuickPreset(7)}
-                  style={({ pressed }) => [
-                    styles.quickPillBtn,
-                    {
-                      backgroundColor: colors.quickPillBg,
-                      borderColor: colors.quickPillBorder,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText
-                    style={[styles.quickPillBtnText, { color: colors.quickPillText }]}
+                {QUICK_DAY_COUNTS.map((count) => (
+                  <Pressable
+                    key={count}
+                    onPress={() => handleQuickPreset(count)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.quickPillBtn,
+                      {
+                        backgroundColor: colors.quickPillBg,
+                        borderColor: colors.quickPillBorder,
+                      },
+                      pressed && styles.pressed,
+                    ]}
                   >
-                    +7 hari
-                  </ThemedText>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => handleQuickPreset(30)}
-                  style={({ pressed }) => [
-                    styles.quickPillBtn,
-                    {
-                      backgroundColor: colors.quickPillBg,
-                      borderColor: colors.quickPillBorder,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText
-                    style={[styles.quickPillBtnText, { color: colors.quickPillText }]}
-                  >
-                    +30 hari
-                  </ThemedText>
-                </Pressable>
+                    <ThemedText
+                      style={[styles.quickPillBtnText, { color: colors.quickPillText }]}
+                    >
+                      +{count} hari
+                    </ThemedText>
+                  </Pressable>
+                ))}
 
                 {/* Hapus semua tanggal terpilih (ikon tong sampah) */}
                 <Pressable
