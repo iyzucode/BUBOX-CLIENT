@@ -11,7 +11,7 @@ COPY . .
 
 # Nilai EXPO_PUBLIC_* ditanam ke bundle saat build (terlihat publik di browser, jadi BUKAN rahasia).
 # Diisi lewat build args dari deploy/docker-compose.prod.yml di repo Server.
-ARG EXPO_PUBLIC_API_URL=https://luanna.shop/api
+ARG EXPO_PUBLIC_API_URL=https://mpasi-luanna.com/api
 ARG EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=
 ARG EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=
 ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL \
