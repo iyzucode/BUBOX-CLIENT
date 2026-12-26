@@ -71,6 +71,7 @@ function RootLayoutContent() {
             <Stack.Screen name="report-problem" />
             <Stack.Screen name="about" />
             <Stack.Screen name="language" />
+            <Stack.Screen name="knowledge" />
             <Stack.Screen name="address-form" />
             <Stack.Screen name="explore" />
             <Stack.Screen name="payment" />
@@ -99,6 +100,7 @@ function RootLayoutContent() {
             <Stack.Screen name="admin/cutoff" />
             <Stack.Screen name="admin/payment" />
             <Stack.Screen name="admin/home-content" />
+            <Stack.Screen name="admin/knowledge" />
             <Stack.Screen name="admin/vouchers" />
             <Stack.Screen name="admin/voucher-form" />
           </Stack>

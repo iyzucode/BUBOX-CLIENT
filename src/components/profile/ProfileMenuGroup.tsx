@@ -130,6 +130,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
     letterSpacing: -0.1,

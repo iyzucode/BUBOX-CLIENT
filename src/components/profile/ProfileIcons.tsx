@@ -300,6 +300,33 @@ export const MenuIconWhatsApp: React.FC<SvgIconProps> = ({ size = 20, color = '#
   return <ThemedText style={{ fontSize: size * 0.8 }}>💬</ThemedText>;
 };
 
+// Menu: Pengetahuan (buku terbuka)
+export const MenuIconKnowledge: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
+  if (Platform.OS === 'web') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 6.5C10.5 5 8 4 3 4V18C8 18 10.5 19 12 20.5C13.5 19 16 18 21 18V4C16 4 13.5 5 12 6.5Z" />
+        <path d="M12 6.5V20.5" />
+      </svg>
+    );
+  }
+  return <ThemedText style={{ fontSize: size * 0.8 }}>📖</ThemedText>;
+};
+
+// Pengetahuan: satu materi PDF
+export const MenuIconPdf: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
+  if (Platform.OS === 'web') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 3H7A2 2 0 0 0 5 5V19A2 2 0 0 0 7 21H17A2 2 0 0 0 19 19V8L14 3Z" />
+        <path d="M14 3V8H19" />
+        <path d="M9 13H15M9 17H13" />
+      </svg>
+    );
+  }
+  return <ThemedText style={{ fontSize: size * 0.8 }}>📄</ThemedText>;
+};
+
 // Bahasa: tanda pilihan aktif
 export const MenuIconCheck: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
   if (Platform.OS === 'web') {

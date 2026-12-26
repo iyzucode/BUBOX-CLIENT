@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthStore } from '@/store/useAuthStore';
-import { canViewProfit, canViewSalesReport, isDriverOnly } from '@/features/auth/roles';
+import { canManageKnowledge, canViewProfit, canViewSalesReport, isDriverOnly } from '@/features/auth/roles';
 import { DRIVER_HOME } from '@/features/auth/useDriverAreaRedirect';
 import { useLogout } from '@/features/auth/useLogout';
 
@@ -49,6 +49,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-menu', label: 'Daftar Menu', path: '/admin/menu', group: 'Menu' },
   { id: 'admin-menu-categories', label: 'Kategori Menu', path: '/admin/menu-categories', group: 'Menu' },
   { id: 'admin-home-content', label: 'Konten Beranda', path: '/admin/home-content', group: 'Pengaturan' },
+  { id: 'admin-knowledge', label: 'Pengetahuan', path: '/admin/knowledge', group: 'Pengaturan' },
   { id: 'admin-vouchers', label: 'Voucher', path: '/admin/vouchers', group: 'Pengaturan' },
   { id: 'admin-cutoff', label: 'Cutoff', path: '/admin/cutoff', group: 'Pengaturan' },
   { id: 'admin-payment', label: 'Pembayaran', path: '/admin/payment', group: 'Pengaturan' },
@@ -59,6 +60,7 @@ const NAV_ACCESS: Record<string, (roles: string[] | undefined) => boolean> = {
   'admin-sales-report': canViewSalesReport,
   'admin-menu-costs': canViewProfit,
   'admin-book-closing': canViewProfit,
+  'admin-knowledge': canManageKnowledge,
 };
 
 /** Driver hanya memakai Papan Antar; layar admin lain tidak ditampilkan. */
@@ -156,6 +158,14 @@ const SidebarIcon: React.FC<SidebarIconProps> = ({ name, color, size = 22 }) => 
           <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
           <circle cx="5.5" cy="18.5" r="2.5" />
           <circle cx="18.5" cy="18.5" r="2.5" />
+        </svg>
+      );
+    }
+    if (name === 'admin-knowledge') {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 6.5C10.5 5 8 4 3 4v14c5 0 7.5 1 9 2.5 1.5-1.5 4-2.5 9-2.5V4c-5 0-7.5 1-9 2.5z" />
+          <path d="M12 6.5v14" />
         </svg>
       );
     }
@@ -355,6 +365,7 @@ const SidebarIcon: React.FC<SidebarIconProps> = ({ name, color, size = 22 }) => 
     'admin-delivery-zones': '🛵',
     'admin-outlets': '🏪',
     'admin-home-content': '🖼️',
+    'admin-knowledge': '📖',
     'admin-cutoff': '⏰',
     'admin-payment': '💳',
     'admin-vouchers': '🎟️',

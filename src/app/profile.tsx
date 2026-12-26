@@ -30,6 +30,7 @@ import {
   MenuIconPassword,
   MenuIconAddress,
   MenuIconTheme,
+  MenuIconKnowledge,
   MenuIconHelp,
   MenuIconReport,
   MenuIconAbout,
@@ -83,6 +84,12 @@ export default function ProfileScreen() {
 
   // Menu Group 2: Bantuan & Informasi
   const supportMenuItems: ProfileMenuItemProps[] = [
+    {
+      id: 'pengetahuan',
+      label: 'Pengetahuan',
+      icon: (color) => <MenuIconKnowledge size={20} color={color} />,
+      onPress: () => router.push('/knowledge'),
+    },
     {
       id: 'bantuan',
       label: 'Bantuan',
@@ -143,7 +150,7 @@ export default function ProfileScreen() {
           {/* Section: Group Menu 1 (Detail Profile, Kata Sandi, Alamat, Tema) */}
           <ProfileMenuGroup items={accountMenuItems} />
 
-          {/* Section: Group Menu 2 (Bantuan, Laporkan Masalah, Tentang Luanna, Bahasa) */}
+          {/* Section: Group Menu 2 (Pengetahuan, Bantuan, Laporkan Masalah, Tentang Luanna, Bahasa) */}
           <ProfileMenuGroup items={supportMenuItems} />
 
           {/* Section: Standalone Log out Button or Guest Login */}

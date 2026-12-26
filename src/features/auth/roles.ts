@@ -19,3 +19,8 @@ export function canViewProfit(roles: string[] | undefined): boolean {
 export function isDriverOnly(roles: string[] | undefined): boolean {
   return hasRole(roles, 'driver') && !hasRole(roles, ...BACK_OFFICE_ROLES);
 }
+
+/** Materi Pengetahuan diatur Admin & Super Admin (sama dengan KnowledgeController). */
+export function canManageKnowledge(roles: string[] | undefined): boolean {
+  return hasRole(roles, 'admin', 'super admin');
+}
