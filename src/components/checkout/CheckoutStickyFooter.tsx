@@ -37,7 +37,8 @@ export const CheckoutStickyFooter: React.FC<CheckoutStickyFooterProps> = ({
   compact = false,
 }) => {
   const palette = useCheckoutPalette();
-  const { grandTotal } = useCheckoutTotals();
+  const { grandTotal, paymentMethod } = useCheckoutTotals();
+  const isCash = paymentMethod === 'CASH';
   const lerp = useCompactProgress(compact);
 
   return (
@@ -65,7 +66,7 @@ export const CheckoutStickyFooter: React.FC<CheckoutStickyFooterProps> = ({
         onPress={onPayPress}
         disabled={isSubmitting}
         accessibilityRole="button"
-        accessibilityLabel="Bayar pesanan"
+        accessibilityLabel={isCash ? 'Buat pesanan COD' : 'Bayar pesanan'}
         style={({ pressed }) => [styles.pressable, { opacity: isSubmitting ? 0.6 : pressed ? 0.85 : 1 }]}
       >
         <Animated.View
@@ -87,7 +88,7 @@ export const CheckoutStickyFooter: React.FC<CheckoutStickyFooterProps> = ({
                 style={{ maxWidth: lerp(64, 0), marginRight: lerp(10, 0), opacity: lerp(1, 0), overflow: 'hidden' }}
               >
                 <Text numberOfLines={1} style={[styles.payBtnText, { color: palette.payBtnText }]}>
-                  Bayar
+                  {isCash ? 'Pesan' : 'Bayar'}
                 </Text>
               </Animated.View>
               <Animated.View style={{ transform: [{ scale: lerp(1, 0.82) }] }}>

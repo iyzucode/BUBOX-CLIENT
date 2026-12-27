@@ -1,5 +1,7 @@
+import type { PaymentMethod } from '@/types/order';
+
 export type VoucherDiscountType = 'PERCENT' | 'FIXED';
-export type VoucherPaymentMethod = 'QRIS' | 'CASH';
+export type VoucherPaymentMethod = PaymentMethod;
 
 /** Voucher untuk pelanggan beserta kelayakan terhadap keranjang (GET /Voucher/GetAvailable, POST /Voucher/Check). */
 export interface VoucherOption {

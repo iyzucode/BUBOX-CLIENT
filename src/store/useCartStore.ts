@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { Menu } from '@/types/menu';
-import { CreateOrderDayRequest } from '@/types/order';
+import { CreateOrderDayRequest, PaymentMethod } from '@/types/order';
 import { VoucherOption } from '@/types/voucher';
 
 export type FulfillmentType = 'DELIVERY' | 'PICKUP';
@@ -17,6 +17,8 @@ export interface CartStoreState {
   notes: string;
   /** Voucher yang dipilih di layar Voucher. Syarat & potongan final dicek ulang server saat CreateOrder. */
   selectedVoucher: VoucherOption | null;
+  /** Pilihan pengguna; yang berlaku ada di useCheckoutTotals (COD gugur bila lebih dari satu hari). */
+  paymentMethod: PaymentMethod;
 
   // Actions
   setOrderData: (data: {
@@ -30,6 +32,7 @@ export interface CartStoreState {
   setSelectedOutletId: (id: string | null) => void;
   setNotes: (notes: string) => void;
   setSelectedVoucher: (voucher: VoucherOption | null) => void;
+  setPaymentMethod: (method: PaymentMethod) => void;
   clearCart: () => void;
 
   // Computed helpers
@@ -51,6 +54,7 @@ export const useCartStore = create<CartStoreState>((set, get) => ({
   selectedOutletId: null,
   notes: '',
   selectedVoucher: null,
+  paymentMethod: 'QRIS',
 
   setOrderData: (data) =>
     set({
@@ -70,6 +74,8 @@ export const useCartStore = create<CartStoreState>((set, get) => ({
 
   setSelectedVoucher: (voucher) => set({ selectedVoucher: voucher }),
 
+  setPaymentMethod: (method) => set({ paymentMethod: method }),
+
   clearCart: () =>
     set({
       selectedDateKeys: [],
@@ -81,6 +87,7 @@ export const useCartStore = create<CartStoreState>((set, get) => ({
       selectedOutletId: null,
       notes: '',
       selectedVoucher: null,
+      paymentMethod: 'QRIS',
     }),
 
   getSubtotal: () => {

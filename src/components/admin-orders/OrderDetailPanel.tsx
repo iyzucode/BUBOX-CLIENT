@@ -11,6 +11,8 @@ import {
   ADMIN_CANCELLABLE_DAY_STATUSES,
   DAY_STATUS_META,
   ORDER_STATUS_META,
+  PAYMENT_METHOD_LABEL,
+  cashDueOf,
   formatDateTime,
   formatRupiah,
   formatShortDate,
@@ -26,7 +28,7 @@ import { getApiErrorMessage } from '@/services/apiError';
 import type { OrderDay, OrderDayStatusCode, OrderDetail, OrderStatusCode } from '@/types/order';
 
 const clickable = Platform.select({ web: { cursor: 'pointer' as const } }) ?? {};
-const CANCELLABLE_ORDER: OrderStatusCode[] = ['AWAITING_PAYMENT', 'PAID', 'IN_PROGRESS'];
+const CANCELLABLE_ORDER: OrderStatusCode[] = ['AWAITING_PAYMENT', 'CONFIRMED', 'PAID', 'IN_PROGRESS'];
 
 interface OrderDetailPanelProps {
   orderId: string;
@@ -67,11 +69,12 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
     const order = data.order;
     const assignment = (dayId: string) => data.assignments.find((a) => a.orderDayId === dayId);
     const isDelivery = order.fulfillmentType === 'DELIVERY';
+    const cashDue = cashDueOf(order);
     const unpaid = order.statusCode === 'AWAITING_PAYMENT';
     const activeDeliveryDays = order.days.filter((d) => ['CONFIRMED', 'PREPARING', 'READY'].includes(d.statusCode));
     // Uang masuk untuk pesanan yang sudah ditutup: paidAt hanya ada di pembayaran, bukan di pesanan
     const latePaidAt = order.paidAt ? null : order.payment?.paidAt ?? null;
-    const paidOrRunning = ['PAID', 'IN_PROGRESS', 'COMPLETED'].includes(order.statusCode);
+    const paidOrRunning = ['CONFIRMED', 'PAID', 'IN_PROGRESS', 'COMPLETED'].includes(order.statusCode);
     // Pesanan yang ditutup tanpa bayar ikut bisa dicek: uangnya mungkin masuk belakangan
     const canCheckPayment = canManage && !order.paidAt && !latePaidAt && !data.paymentRefundedAt && !!order.payment;
     const checked = checkPayment.variables === order.id ? checkPayment : null;
@@ -93,7 +96,7 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
 
         {/* Pembayaran */}
         <View style={section}>
-          <ThemedText style={[styles.sectionTitle, muted]}>PEMBAYARAN · QRIS</ThemedText>
+          <ThemedText style={[styles.sectionTitle, muted]}>PEMBAYARAN · {PAYMENT_METHOD_LABEL[order.paymentMethod]}</ThemedText>
           {data.paymentNeedsReview ? (
             <View style={[styles.alert, { backgroundColor: toneColors('warning', isDark).bg }]}>
               <View style={styles.iconLine}>
@@ -133,6 +136,8 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
               ? `Lunas · ${formatDateTime(order.paidAt)}`
               : latePaidAt
                 ? `Uang masuk · ${formatDateTime(latePaidAt)}`
+                : cashDue != null
+                  ? `Belum dibayar · tagih ${formatRupiah(cashDue)} saat ${isDelivery ? 'diantar' : 'diambil'}`
                 : unpaid ? `Menunggu bayar · batas ${formatTime(order.paymentDueAt)}` : 'Tidak dibayar'}
           </ThemedText>
           {canCheckPayment ? (

@@ -17,6 +17,7 @@ import { PaymentMethodCard } from '@/components/checkout/PaymentMethodCard';
 import { PromoCodeCard } from '@/components/checkout/PromoCodeCard';
 import { useCheckoutPalette } from '@/components/checkout/checkoutPalette';
 import { ADDRESSES_QUERY_KEY, useAddresses } from '@/features/biodata/useAddresses';
+import { formatRupiah } from '@/features/order/orderStatus';
 import { useCheckoutTotals } from '@/features/order/useCheckoutTotals';
 import { ORDER_QUERY_KEYS, useCreateOrder } from '@/features/order/useOrders';
 import { OUTLET_QUERY_KEYS } from '@/features/outlet/useOutlets';
@@ -46,7 +47,7 @@ export default function CheckoutScreen() {
   const selectedVoucher = useCartStore((s) => s.selectedVoucher);
   const setSelectedVoucher = useCartStore((s) => s.setSelectedVoucher);
   const subtotal = useCartStore((s) => s.getSubtotal());
-  const { grandTotal } = useCheckoutTotals();
+  const { grandTotal, paymentMethod } = useCheckoutTotals();
 
   const createOrder = useCreateOrder();
   const queryClient = useQueryClient();
@@ -55,7 +56,7 @@ export default function CheckoutScreen() {
 
   const isCartEmpty = selectedDateKeys.length === 0 || totalItemsCount === 0;
   const isFocused = useIsFocused();
-  // true setelah pesanan dibuat: keranjang dikosongkan saat menuju /payment, jangan dialihkan ke /order
+  // true setelah pesanan dibuat: keranjang dikosongkan saat berpindah layar, jangan dialihkan ke /order
   const orderPlacedRef = useRef(false);
 
   // Keranjang hanya ada di memori: setelah refresh / buka langsung URL /checkout isinya hilang
@@ -123,6 +124,7 @@ export default function CheckoutScreen() {
         notes: notes.trim() || null,
         days,
         voucherCode,
+        paymentMethod,
       },
       // Total yang sedang dilihat customer; server menolak (PRICE_CHANGED) bila tarif berubah sejak itu
       grandTotal
@@ -136,6 +138,16 @@ export default function CheckoutScreen() {
         onSuccess: (order) => {
           orderPlacedRef.current = true;
           clearCart();
+          if (order.paymentMethod === 'CASH') {
+            // COD: tidak ada QRIS yang harus dibayar, langsung ke rangkuman pesanan
+            router.replace({ pathname: '/order-detail', params: { id: order.orderId, from: 'checkout' } });
+            showAlert(
+              'Pesanan Dikonfirmasi',
+              `Siapkan uang tunai ${formatRupiah(order.grandTotal)} saat pesanan ${request.fulfillmentType === 'DELIVERY' ? 'diantar' : 'diambil'}.`,
+              { tone: 'success' }
+            );
+            return;
+          }
           router.replace({ pathname: '/payment', params: { id: order.orderId } });
         },
         onError: async (error) => {
@@ -200,7 +212,7 @@ export default function CheckoutScreen() {
               {/* Card 2: Pesananmu Summary (kelompokkan per Hari / Kategori) */}
               <OrderItemsSummaryCard />
 
-              {/* Card 3: Metode Pembayaran (QRIS; Tunai belum tersedia) */}
+              {/* Card 3: Metode Pembayaran (QRIS / COD) */}
               <PaymentMethodCard />
 
               {/* Card 4: Voucher (buka layar Pilih Voucher) */}
@@ -213,7 +225,7 @@ export default function CheckoutScreen() {
         </View>
       </ScrollView>
 
-      {/* 3. Sticky Bottom Footer: Bayar QRIS */}
+      {/* 3. Sticky Bottom Footer: Bayar (QRIS) / Pesan (COD) */}
       {!isCartEmpty ? (
         <CheckoutStickyFooter
           onPayPress={handlePay}

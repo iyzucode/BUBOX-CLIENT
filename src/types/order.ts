@@ -5,8 +5,13 @@ import type { AssignmentSource } from '@/types/delivery';
 
 export type FulfillmentType = 'DELIVERY' | 'PICKUP';
 
+/** CASH = COD (bayar tunai saat diantar / diambil), hanya untuk pesanan satu hari. */
+export type PaymentMethod = 'QRIS' | 'CASH';
+
 export type OrderStatusCode =
   | 'AWAITING_PAYMENT'
+  /** COD: sudah pasti dimasak, uangnya diterima saat diantar / diambil. */
+  | 'CONFIRMED'
   | 'PAID'
   | 'IN_PROGRESS'
   | 'COMPLETED'
@@ -49,6 +54,8 @@ export interface CreateOrderRequest {
   outletId?: string | null;
   /** Total yang dilihat customer; bila berbeda dengan hitungan server → error PRICE_CHANGED + OrderPrice. */
   expectedGrandTotal?: number | null;
+  /** Default QRIS. */
+  paymentMethod?: PaymentMethod;
 }
 
 /** Rincian harga terbaru dari server (data pada error PRICE_CHANGED). */
@@ -117,7 +124,9 @@ export interface CreateOrderResponse {
   statusCode: OrderStatusCode;
   grandTotal: number;
   paymentDueAt: string;
-  payment: QrisPayment;
+  /** Null untuk COD. */
+  payment: QrisPayment | null;
+  paymentMethod: PaymentMethod;
 }
 
 export interface AddressSnapshot {
@@ -152,6 +161,8 @@ export interface OrderSummary {
   itemLinesCount: number; // jumlah baris item (menu × hari)
   firstMenuId: string | null;
   firstMenuName: string | null;
+  paymentMethod: PaymentMethod;
+  paidAt: string | null;
 }
 
 export interface PagedResult<T> {
@@ -216,6 +227,7 @@ export interface OrderDetail {
   cancelledAt: string | null;
   cancelReason: string | null;
   createdAt: string;
+  paymentMethod: PaymentMethod;
   payment: QrisPayment | null;
   days: OrderDay[];
   histories: OrderStatusHistory[];
@@ -249,6 +261,8 @@ export interface DailyOrderDay {
   assignmentSource?: AssignmentSource | null;
   /** Pengambilan (PICKUP saja): outlet tempat ambil. */
   outlet?: OutletSnapshot | null;
+  /** COD yang belum dibayar: nominal yang harus ditagih. */
+  cashDue?: number | null;
 }
 
 export interface DailyDeliveries {

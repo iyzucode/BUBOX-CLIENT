@@ -29,7 +29,7 @@ import {
 import { boardUrlParams, readBoardUrlState } from '@/features/order/boardUrlState';
 import { toDateKey } from '@/features/order/dateUtils';
 import { buildKitchenSheetHtml, printHtml } from '@/features/order/kitchenSheetPrint';
-import { formatRupiah, formatShortDate, nextDayStatus } from '@/features/order/orderStatus';
+import { cashDueOf, cashReceivedConfirm, formatRupiah, formatShortDate, nextDayStatus } from '@/features/order/orderStatus';
 import {
   downloadBoardExport,
   fetchKitchenSheet,
@@ -66,7 +66,9 @@ const clickable = Platform.select({ web: { cursor: 'pointer' as const } }) ?? {}
 
 /** Tab yang selalu terlihat; sisanya masuk "Lainnya". */
 const DAY_MAIN_TABS: DayTab[] = ['ATTENTION', 'ALL', 'CONFIRMED', 'PREPARING'];
-const ORDER_MAIN_TABS: OrderTab[] = ['ATTENTION', 'ALL', 'PAID', 'IN_PROGRESS'];
+const ORDER_MAIN_TABS: OrderTab[] = ['ATTENTION', 'ALL', 'CONFIRMED', 'PAID', 'IN_PROGRESS'];
+/** Makanan berpindah ke pelanggan: COD dibayar di titik ini. */
+const isHandover = (status: OrderDayStatusCode) => status === 'DELIVERED' || status === 'PICKED_UP';
 const tabLabel = (id: string, label: string) => (id === 'ATTENTION' ? 'Perlu tindakan' : label);
 
 /**
@@ -281,7 +283,11 @@ export default function AdminOrdersScreen() {
     });
 
   const bulkAdvance = async (status: OrderDayStatusCode, ids: string[], label: string) => {
-    const ok = await confirmAction(`${label} ${ids.length} Hari Kirim?`, 'Status yang sudah dimajukan tidak bisa dikembalikan.', {
+    const cashRows = isHandover(status) ? ids.map((id) => selection.get(id)?.cashDue ?? 0).filter((v) => v > 0) : [];
+    const cashNote = cashRows.length > 0
+      ? `Termasuk ${cashRows.length} COD, total tunai ${formatRupiah(cashRows.reduce((a, b) => a + b, 0))} dicatat sudah diterima. `
+      : '';
+    const ok = await confirmAction(`${label} ${ids.length} Hari Kirim?`, `${cashNote}Status yang sudah dimajukan tidak bisa dikembalikan.`, {
       confirmText: label,
       tone: 'info',
     });
@@ -393,7 +399,12 @@ export default function AdminOrdersScreen() {
     setSearchInput('');
   };
 
-  const advance = (orderDayId: string, next: OrderDayStatusCode) =>
+  /** cash: COD yang belum dibayar. Menandai diterima / diambil berarti uangnya diterima, jadi dikonfirmasi dulu. */
+  const advance = async (orderDayId: string, next: OrderDayStatusCode, cash: { due: number | null; from: string }) => {
+    if (cash.due != null && isHandover(next)) {
+      const [title, message] = cashReceivedConfirm(cash.due, cash.from);
+      if (!(await confirmAction(title, message, { confirmText: 'Uang diterima', tone: 'info' }))) return;
+    }
     updateStatus.mutate(
       { orderDayId, statusCode: next },
       {
@@ -407,6 +418,7 @@ export default function AdminOrdersScreen() {
         },
       }
     );
+  };
 
   const submitCancel = (reason: string) => {
     if (!cancelTarget) return;
@@ -727,7 +739,7 @@ export default function AdminOrdersScreen() {
               onOpen={(r) => setDetail({ orderId: r.orderId, dayId: r.orderDayId })}
               onAdvance={(r) => {
                 const next = nextDayStatus(r.dayStatus, r.fulfillmentType);
-                if (next) advance(r.orderDayId, next);
+                if (next) advance(r.orderDayId, next, { due: r.cashDue, from: r.recipientName ?? r.customerName });
               }}
               onAssignDriver={(r) => setDriverTarget({ ids: [r.orderDayId], bulk: false })}
               onMarkRefund={(r) =>
@@ -822,7 +834,9 @@ export default function AdminOrdersScreen() {
           canAdvance={canAdvance}
           busyDayId={busyDayId}
           onClose={() => setDetail(null)}
-          onAdvanceDay={(day, next) => advance(day.id, next)}
+          onAdvanceDay={(day, next, order) =>
+            advance(day.id, next, { due: cashDueOf(order), from: order.address?.recipientName ?? 'pelanggan' })
+          }
           onAssignDriver={(ids) => setDriverTarget({ ids, bulk: false })}
           onCancelDay={(day, order) =>
             setCancelTarget({ kind: 'day', orderDayId: day.id, label: `${order.orderNumber} · ${formatShortDate(day.deliveryDate)}` })

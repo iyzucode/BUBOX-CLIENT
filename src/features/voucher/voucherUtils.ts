@@ -68,7 +68,7 @@ export function voucherShortfallLabel(shortfall: number): string {
 }
 
 export function paymentMethodLabel(method: VoucherPaymentMethod): string {
-  return method === 'CASH' ? 'Tunai' : 'QRIS';
+  return method === 'CASH' ? 'COD' : 'QRIS';
 }
 
 const LONG_MONTHS = [

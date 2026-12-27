@@ -28,7 +28,7 @@ import { showAlert } from '@/utils/alert';
 
 const PAYMENT_OPTIONS: { id: VoucherPaymentMethod; label: string }[] = [
   { id: 'QRIS', label: 'QRIS' },
-  { id: 'CASH', label: 'Tunai' },
+  { id: 'CASH', label: 'COD' },
 ];
 
 /** Buat / ubah voucher (Admin / Super Admin). Tanpa `id` = voucher baru. */
@@ -259,7 +259,7 @@ const VoucherForm: React.FC<{ voucher?: VoucherAdmin }> = ({ voucher }) => {
             );
           })}
         </View>
-        <ThemedText style={[styles.tiny, muted]}>Saat ini pesanan hanya bisa dibayar dengan QRIS.</ThemedText>
+        <ThemedText style={[styles.tiny, muted]}>COD hanya tersedia untuk pesanan satu hari.</ThemedText>
 
         <ThemedText style={[styles.label, strong]}>Kuota pemakaian (opsional)</ThemedText>
         <TextInput

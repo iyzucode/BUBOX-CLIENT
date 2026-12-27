@@ -1,4 +1,4 @@
-import type { FulfillmentType, OrderDayStatusCode, OrderDetail, OrderStatusCode, ProductionMenuSummary } from '@/types/order';
+import type { FulfillmentType, OrderDayStatusCode, OrderDetail, OrderStatusCode, PaymentMethod, ProductionMenuSummary } from '@/types/order';
 
 /** Layar admin Pesanan: tampilan per hari kirim atau per pesanan. */
 export type BoardView = 'days' | 'orders';
@@ -7,7 +7,7 @@ export type DateBasis = 'DELIVERY' | 'CREATED';
 
 export type DayTab =
   | 'ALL' | 'AWAITING_PAYMENT' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DONE' | 'CANCELLED' | 'ATTENTION';
-export type OrderTab = 'ALL' | 'AWAITING_PAYMENT' | 'PAID' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'ATTENTION';
+export type OrderTab = 'ALL' | 'AWAITING_PAYMENT' | 'CONFIRMED' | 'PAID' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'ATTENTION';
 
 /** Parameter GET /OrderAdmin/SearchDays & SearchOrders. Daftar multi-nilai dipisah koma; "NONE" = belum ada. */
 export interface AdminBoardParams {
@@ -49,7 +49,7 @@ export interface AdminFacets {
 }
 
 /** Status bayar per pesanan (kolom & filter). */
-export type PaymentStatus = 'PAID' | 'AWAITING' | 'REVIEW' | 'EXPIRED' | 'FAILED' | 'CANCELLED';
+export type PaymentStatus = 'PAID' | 'CASH_DUE' | 'AWAITING' | 'REVIEW' | 'EXPIRED' | 'FAILED' | 'CANCELLED';
 
 export interface AdminBoardSummary {
   rows: number;
@@ -108,6 +108,9 @@ export interface AdminDayRow {
   paymentRefundedAt: string | null;
   needsDriver: boolean;
   needsAttention: boolean;
+  paymentMethod: PaymentMethod;
+  /** COD yang belum dibayar: nominal yang harus ditagih saat diterima / diambil. */
+  cashDue: number | null;
 }
 
 export interface AdminOrderRow {
@@ -138,6 +141,7 @@ export interface AdminOrderRow {
   /** Pembayaran yang tadinya perlu ditinjau sudah dikembalikan. */
   paymentRefundedAt: string | null;
   needsDriverDays: number;
+  paymentMethod: PaymentMethod;
   needsAttention: boolean;
 }
 
@@ -224,6 +228,7 @@ export interface KitchenSheetDay {
   dayStatus: OrderDayStatusCode;
   portions: number;
   items: KitchenSheetItem[];
+  cashDue: number | null;
 }
 
 export interface KitchenSheet {

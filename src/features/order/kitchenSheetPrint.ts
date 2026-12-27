@@ -1,5 +1,5 @@
 import { shortOrderNumber } from '@/features/order/adminBoardUtils';
-import { formatDateTime, formatLongDate, formatShortDate } from '@/features/order/orderStatus';
+import { formatDateTime, formatLongDate, formatRupiah, formatShortDate } from '@/features/order/orderStatus';
 import type { KitchenSheet, KitchenSheetDay } from '@/types/adminOrders';
 import type { ProductionMenuSummary } from '@/types/order';
 
@@ -40,6 +40,7 @@ const dayCard = (d: KitchenSheetDay) => {
       <div class="muted">${place}</div>
       ${d.fulfillmentType === 'DELIVERY' && d.addressLine ? `<div class="muted small">${esc(d.addressLine)}</div>` : ''}
       <ul>${d.items.map((i) => `<li><strong>${i.qty}×</strong> ${esc(i.menuName)} <span class="muted">· ${esc(i.categoryName)}</span></li>`).join('')}</ul>
+      ${d.cashDue != null ? `<div class="who">💵 COD · tagih ${esc(formatRupiah(d.cashDue))}</div>` : ''}
       ${d.notes ? `<div class="note">📝 ${esc(d.notes)}</div>` : ''}
     </div>`;
 };
@@ -60,7 +61,7 @@ export function buildKitchenSheetHtml(sheet: KitchenSheet, meta: KitchenSheetMet
 
   const body =
     sheet.days.length === 0
-      ? '<p class="empty">Tidak ada hari kirim yang sudah dibayar pada periode & filter ini.</p>'
+      ? '<p class="empty">Tidak ada hari kirim terkonfirmasi pada periode & filter ini.</p>'
       : `
         <h2>Rekap menu · ${sheet.portions} porsi</h2>
         ${menuTable(sheet.menus, sheet.portions)}
@@ -114,7 +115,7 @@ export function buildKitchenSheetHtml(sheet: KitchenSheet, meta: KitchenSheetMet
   <h1>🍳 Lembar Dapur</h1>
   <div class="meta">${esc(meta.basisLabel)}: <strong>${esc(period)}</strong> · Dicetak ${esc(formatDateTime(sheet.generatedAt))}</div>
   ${meta.filters.length > 0 ? `<div class="meta">Filter: ${meta.filters.map(esc).join(' · ')}</div>` : ''}
-  <div class="meta">Hanya hari kirim yang sudah dibayar dan tidak dibatalkan.</div>
+  <div class="meta">Hanya hari kirim yang sudah dibayar atau COD, dan tidak dibatalkan.</div>
   ${body}
 </body>
 </html>`;

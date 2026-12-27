@@ -303,7 +303,7 @@ export default function KitchenValidationScreen() {
             <ThemedText style={[styles.small, muted]}>{data.packages} paket · {data.portions} porsi</ThemedText>
           </View>
           {data.groups.length === 0 ? (
-            <ThemedText style={[styles.small, muted]}>Belum ada pesanan yang dibayar untuk tanggal ini.</ThemedText>
+            <ThemedText style={[styles.small, muted]}>Belum ada pesanan terkonfirmasi untuk tanggal ini.</ThemedText>
           ) : (
             data.groups.map((g) => (
               <View key={g.key} style={[styles.groupRow, { borderTopColor: theme.border }]}>

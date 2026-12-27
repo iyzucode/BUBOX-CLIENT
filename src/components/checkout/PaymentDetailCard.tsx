@@ -7,13 +7,14 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { formatPercent, serviceFeeLabel } from '@/features/order/orderCharges';
+import { PAYMENT_METHOD_LABEL } from '@/features/order/orderStatus';
 import { useCheckoutTotals } from '@/features/order/useCheckoutTotals';
 import { useCartStore } from '@/store/useCartStore';
 import { useCheckoutPalette } from './checkoutPalette';
 
 export const PaymentDetailCard: React.FC = () => {
   const palette = useCheckoutPalette();
-  const { subtotal, deliveryFee, deliveryFeeNote, discount, voucher, grandTotal, serviceFee, serviceFeePercent, taxAmount, taxPercent } =
+  const { subtotal, deliveryFee, deliveryFeeNote, discount, voucher, grandTotal, serviceFee, serviceFeePercent, taxAmount, taxPercent, paymentMethod } =
     useCheckoutTotals();
   const isPickup = useCartStore((s) => s.fulfillmentType) === 'PICKUP';
 
@@ -81,7 +82,7 @@ export const PaymentDetailCard: React.FC = () => {
           Metode Pembayaran
         </ThemedText>
         <ThemedText style={[styles.value, { color: palette.financeValue }]}>
-          QRIS
+          {PAYMENT_METHOD_LABEL[paymentMethod]}
         </ThemedText>
       </View>
 

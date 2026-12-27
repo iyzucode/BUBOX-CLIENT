@@ -1,5 +1,5 @@
 import { toDateKey } from '@/features/order/dateUtils';
-import { formatRupiah, nextDayStatus } from '@/features/order/orderStatus';
+import { CANCELLED_ORDER_STATUSES, PAYMENT_METHOD_LABEL, formatRupiah, nextDayStatus } from '@/features/order/orderStatus';
 import type { StatusTone } from '@/features/order/orderStatus';
 import type { AdminDayRow, AdminOrderRow, DayTab, OrderTab } from '@/types/adminOrders';
 import type { OrderDayStatusCode } from '@/types/order';
@@ -19,6 +19,7 @@ export const DAY_TABS: { id: DayTab; label: string }[] = [
 export const ORDER_TABS: { id: OrderTab; label: string }[] = [
   { id: 'ALL', label: 'Semua' },
   { id: 'AWAITING_PAYMENT', label: 'Menunggu Bayar' },
+  { id: 'CONFIRMED', label: 'Dikonfirmasi (COD)' },
   { id: 'PAID', label: 'Dibayar' },
   { id: 'IN_PROGRESS', label: 'Diproses' },
   { id: 'COMPLETED', label: 'Selesai' },
@@ -108,7 +109,7 @@ export function dayStatusNote(row: AdminDayRow): StatusNote | null {
   }
 }
 
-/** Ringkasan pembayaran per pesanan (QRIS, dibayar penuh). */
+/** Ringkasan pembayaran per pesanan (QRIS atau COD, dibayar penuh). */
 export function paymentSummary(row: AdminOrderRow): { title: string; note: string; tone: StatusTone } {
   if (row.paymentNeedsReview) {
     // Masih menunggu bayar = nominalnya tidak cocok; selain itu uang masuk setelah pesanan ditutup
@@ -129,11 +130,14 @@ export function paymentSummary(row: AdminOrderRow): { title: string; note: strin
     case 'PAYMENT_FAILED':
       return { title: 'Gagal', note: 'Pembayaran gagal', tone: 'danger' };
     default:
+      if (!row.paidAt && row.paymentMethod === 'CASH' && !CANCELLED_ORDER_STATUSES.includes(row.orderStatus)) {
+        return { title: 'COD', note: 'Belum dibayar', tone: 'warning' };
+      }
       if (!row.paidAt) return { title: 'Dibatalkan', note: 'Belum dibayar', tone: 'neutral' };
       return {
         title: 'Lunas',
         note: [
-          `QRIS · ${formatTime(row.paidAt)}`,
+          `${PAYMENT_METHOD_LABEL[row.paymentMethod]} · ${formatTime(row.paidAt)}`,
           row.voucherCode ? `🎟 ${row.voucherCode}` : null,
           row.refundedDays > 0 ? `${row.refundedDays} hari direfund` : null,
         ].filter(Boolean).join(' · '),

@@ -3,6 +3,10 @@ import { computeFulfillmentFee } from './fulfillmentFee';
 import { computeOrderCharges } from './orderCharges';
 import { useCartStore } from '@/store/useCartStore';
 import { useOrderCutoffInfo } from './useOrders';
+import type { PaymentMethod } from '@/types/order';
+
+/** COD hanya untuk pesanan satu hari (server menolak selain itu). */
+const CASH_MAX_DAYS = 1;
 
 /**
  * Estimasi total checkout. Ongkir, biaya layanan & pajak dari setting server; potongan voucher dihitung
@@ -14,7 +18,11 @@ export function useCheckoutTotals() {
   // Jumlah hari kirim yang benar-benar berisi menu (dasar ongkir per hari)
   const dayCount = useCartStore((s) => s.buildOrderDays().length);
   const voucher = useCartStore((s) => s.selectedVoucher);
+  const chosenMethod = useCartStore((s) => s.paymentMethod);
   const { data: cutoff } = useOrderCutoffInfo();
+
+  const cashAvailable = dayCount <= CASH_MAX_DAYS;
+  const paymentMethod: PaymentMethod = chosenMethod === 'CASH' && cashAvailable ? 'CASH' : 'QRIS';
 
   const feeRule = fulfillmentType === 'DELIVERY' ? cutoff?.deliveryFeeRule : cutoff?.pickupFeeRule;
   const { fee: deliveryFee, note: deliveryFeeNote } = computeFulfillmentFee(feeRule, dayCount);
@@ -30,6 +38,8 @@ export function useCheckoutTotals() {
     discount,
     voucher,
     voucherBelowMinimum,
+    paymentMethod,
+    cashAvailable,
     ...charges,
     grandTotal: subtotal - discount + charges.serviceFee + charges.taxAmount + deliveryFee,
   };

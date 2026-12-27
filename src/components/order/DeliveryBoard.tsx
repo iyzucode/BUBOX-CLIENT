@@ -6,8 +6,9 @@ import { StatusBadge } from '@/components/order/StatusBadge';
 import { PickerItem, SelectModalPicker } from '@/components/ui/SelectModalPicker';
 import { hasRole, isDriverOnly } from '@/features/auth/roles';
 import { useDrivers, useSetDayDriver } from '@/features/delivery/useDelivery';
-import { DAY_STATUS_META, nextDayStatus } from '@/features/order/orderStatus';
+import { DAY_STATUS_META, cashReceivedConfirm, formatRupiah, nextDayStatus, toneColors } from '@/features/order/orderStatus';
 import { useDailyDeliveries, useUpdateDayStatus } from '@/features/order/useOrders';
+import { useThemeContext } from '@/context/ThemeContext';
 import { useTheme } from '@/hooks/use-theme';
 import { getApiErrorMessage } from '@/services/apiError';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -46,6 +47,7 @@ interface Props {
  */
 export const DeliveryBoard: React.FC<Props> = ({ date }) => {
   const theme = useTheme();
+  const { isDark } = useThemeContext();
   const user = useAuthStore((s) => s.user);
   const canAssign = hasRole(user?.roles, 'admin', 'super admin');
   const isDriver = hasRole(user?.roles, 'driver');
@@ -140,9 +142,13 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
     return isDriver && day.driverUserId === user?.id && DRIVER_STEPS.includes(next) ? next : null;
   };
 
-  const handleAdvance = (day: DailyOrderDay) => {
+  const handleAdvance = async (day: DailyOrderDay) => {
     const next = allowedNext(day);
     if (!next) return;
+    if (next === 'DELIVERED' && day.cashDue != null) {
+      const [title, message] = cashReceivedConfirm(day.cashDue, day.address?.recipientName ?? day.customerName);
+      if (!(await confirmAction(title, message, { confirmText: 'Uang diterima', tone: 'info' }))) return;
+    }
     updateStatus.mutate(
       { orderDayId: day.orderDayId, statusCode: next },
       { onError: (error) => showAlert('Gagal Memperbarui', getApiErrorMessage(error, 'Status tidak dapat diubah.'), { tone: 'error' }) }
@@ -185,7 +191,7 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
         ) : total > 0 ? (
           <ThemedText style={[styles.small, { color: theme.success }]}>✓ Semua kiriman sudah punya driver.</ThemedText>
         ) : (
-          <ThemedText style={[styles.small, muted]}>Belum ada kiriman terbayar untuk tanggal ini.</ThemedText>
+          <ThemedText style={[styles.small, muted]}>Belum ada kiriman untuk tanggal ini.</ThemedText>
         )}
       </View>
 
@@ -208,6 +214,7 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
 
       {groups.map((group) => {
         const unassigned = group.key === UNASSIGNED_KEY;
+        const groupCash = group.days.reduce((sum, d) => sum + (d.cashDue ?? 0), 0);
         return (
           <View key={group.key} style={styles.group}>
             <View style={[styles.groupHeader, { borderLeftColor: unassigned ? theme.warning : theme.secondary }]}>
@@ -216,6 +223,7 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
               </ThemedText>
               <ThemedText style={[styles.tiny, muted]}>
                 {group.days.length} kiriman{group.zones.length ? ` · ${group.zones.join(', ')}` : ''}
+                {groupCash > 0 ? ` · COD belum ditagih ${formatRupiah(groupCash)}` : ''}
               </ThemedText>
             </View>
 
@@ -265,6 +273,11 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
                   <ThemedText style={[styles.tiny, muted]}>
                     {day.items.map((i) => `${i.qty}× ${i.menuName}`).join(' · ')}
                   </ThemedText>
+                  {day.cashDue != null ? (
+                    <ThemedText style={[styles.small, styles.bold, { color: toneColors('warning', isDark).text }]}>
+                      💵 COD · tagih {formatRupiah(day.cashDue)}
+                    </ThemedText>
+                  ) : null}
                   {day.notes ? <ThemedText style={[styles.tiny, muted]}>📝 {day.notes}</ThemedText> : null}
 
                   <ThemedText style={[styles.tiny, muted]}>

@@ -7,9 +7,11 @@ import {
 } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { useCheckoutTotals } from '@/features/order/useCheckoutTotals';
+import { useCartStore } from '@/store/useCartStore';
+import type { PaymentMethod } from '@/types/order';
+import { confirmAction } from '@/utils/alert';
 import { useCheckoutPalette } from './checkoutPalette';
-
-export type PaymentMethod = 'QRIS' | 'CASH';
 
 interface PaymentOption {
   id: PaymentMethod;
@@ -17,14 +19,6 @@ interface PaymentOption {
   subtitle: string;
   enabled: boolean;
 }
-
-// Saat ini hanya QRIS yang didukung backend. Tunai ditampilkan tetapi dinonaktifkan.
-const OPTIONS: PaymentOption[] = [
-  { id: 'QRIS', title: 'QRIS', subtitle: 'E-wallet & m-banking', enabled: true },
-  { id: 'CASH', title: 'Tunai', subtitle: 'Segera hadir', enabled: false },
-];
-
-const SELECTED: PaymentMethod = 'QRIS';
 
 const PaymentIcon: React.FC<{ method: PaymentMethod; color: string }> = ({ method, color }) => {
   if (Platform.OS !== 'web') {
@@ -53,9 +47,36 @@ const PaymentIcon: React.FC<{ method: PaymentMethod; color: string }> = ({ metho
   );
 };
 
-/** Pilihan metode pembayaran. Default QRIS; Tunai belum tersedia (disabled). */
+/** Pilihan metode pembayaran. Default QRIS; COD hanya aktif untuk pesanan satu hari. */
 export const PaymentMethodCard: React.FC = () => {
   const palette = useCheckoutPalette();
+  const { paymentMethod, cashAvailable, voucher } = useCheckoutTotals();
+  const setPaymentMethod = useCartStore((s) => s.setPaymentMethod);
+  const setSelectedVoucher = useCartStore((s) => s.setSelectedVoucher);
+
+  const options: PaymentOption[] = [
+    { id: 'QRIS', title: 'QRIS', subtitle: 'E-wallet & m-banking', enabled: true },
+    {
+      id: 'CASH',
+      title: 'COD',
+      subtitle: cashAvailable ? 'Bayar tunai di tempat' : 'Khusus pesanan 1 hari',
+      enabled: cashAvailable,
+    },
+  ];
+
+  const choose = async (option: PaymentOption) => {
+    if (option.id === paymentMethod) return;
+    if (voucher && !voucher.paymentMethods.includes(option.id)) {
+      const proceed = await confirmAction(
+        'Voucher Tidak Berlaku',
+        `Voucher ${voucher.code} tidak bisa dipakai dengan ${option.title}. Ganti ke ${option.title} tanpa voucher?`,
+        { confirmText: 'Ganti', tone: 'info' }
+      );
+      if (!proceed) return;
+      setSelectedVoucher(null);
+    }
+    setPaymentMethod(option.id);
+  };
 
   return (
     <View style={[styles.card, { backgroundColor: palette.cardBg }]}>
@@ -64,11 +85,12 @@ export const PaymentMethodCard: React.FC = () => {
       </ThemedText>
 
       <View style={styles.optionsRow}>
-        {OPTIONS.map((option) => {
-          const active = option.id === SELECTED;
+        {options.map((option) => {
+          const active = option.id === paymentMethod;
           return (
             <Pressable
               key={option.id}
+              onPress={() => choose(option)}
               disabled={!option.enabled}
               style={({ pressed }) => [
                 styles.optionBtn,
@@ -81,7 +103,7 @@ export const PaymentMethodCard: React.FC = () => {
               ]}
               accessibilityRole="radio"
               accessibilityState={{ selected: active, disabled: !option.enabled }}
-              accessibilityLabel={`Bayar dengan ${option.title}${option.enabled ? '' : ' (belum tersedia)'}`}
+              accessibilityLabel={`Bayar dengan ${option.title}${option.enabled ? '' : ` (${option.subtitle})`}`}
             >
               <View style={styles.optionTextCol}>
                 <ThemedText style={[styles.optionTitle, { color: palette.optionText }]}>

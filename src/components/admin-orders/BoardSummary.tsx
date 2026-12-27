@@ -158,14 +158,14 @@ export const KitchenRecap: React.FC<{
         <AdminIcon name="pot" color={theme.text} size={20} />
         <View style={styles.flex}>
           <ThemedText style={[styles.recapTitle, { color: theme.text }]}>Rekap dapur</ThemedText>
-          <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{total} porsi · Pesanan lunas & tidak batal</ThemedText>
+          <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{total} porsi · Pesanan terkonfirmasi & tidak batal</ThemedText>
         </View>
         <ThemedText style={[styles.small, { color: theme.textSecondary }]}>{open ? 'Tutup rincian menu' : 'Lihat rincian menu'}</ThemedText>
         <AdminIcon name={open ? 'chevronUp' : 'chevronDown'} color={theme.textSecondary} size={16} />
       </Pressable>
       {open ? (
         production.length === 0 ? (
-          <ThemedText style={[styles.small, { color: theme.textSecondary }]}>Belum ada hari kirim yang sudah dibayar di periode & filter ini.</ThemedText>
+          <ThemedText style={[styles.small, { color: theme.textSecondary }]}>Belum ada hari kirim terkonfirmasi di periode & filter ini.</ThemedText>
         ) : (
           <View style={styles.chips}>
             {production.map((m) => {

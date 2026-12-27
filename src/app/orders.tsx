@@ -225,7 +225,9 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, imageUrl, palette, onPress
 
       {/* Footer: total */}
       <View style={styles.cardFooter}>
-        <ThemedText style={[styles.totalLabel, { color: palette.cardTitle }]}>Total Pembayaran</ThemedText>
+        <ThemedText style={[styles.totalLabel, { color: palette.cardTitle }]}>
+          Total Pembayaran{order.paymentMethod === 'CASH' ? ' (COD)' : ''}
+        </ThemedText>
         <ThemedText style={[styles.totalValue, { color: palette.cardTitle }]}>{formatRupiah(order.grandTotal)}</ThemedText>
       </View>
     </Pressable>

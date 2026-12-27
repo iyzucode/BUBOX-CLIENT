@@ -155,7 +155,12 @@ export const DayTable: React.FC<DayTableProps> = (props) => {
                 {row.firstMenuName ?? '-'}
                 {row.menuCount > 1 ? <ThemedText style={[styles.sub, muted]}> +{row.menuCount - 1} menu</ThemedText> : null}
               </ThemedText>
-              <ThemedText style={[styles.sub, muted]}>{row.portions} porsi</ThemedText>
+              <ThemedText style={[styles.sub, muted]} numberOfLines={1}>
+                {row.portions} porsi
+                {row.cashDue != null ? (
+                  <ThemedText style={[styles.sub, { color: toneColors('warning', isDark).text }]}> · COD {formatRupiah(row.cashDue)}</ThemedText>
+                ) : null}
+              </ThemedText>
             </View>
 
             <View style={styles.colPlace}>

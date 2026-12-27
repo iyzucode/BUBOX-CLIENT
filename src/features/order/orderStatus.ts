@@ -1,4 +1,4 @@
-import { OrderDayStatusCode, OrderStatusCode, PaymentCheck } from '@/types/order';
+import { OrderDayStatusCode, OrderDetail, OrderStatusCode, PaymentCheck, PaymentMethod } from '@/types/order';
 
 export type StatusTone = 'warning' | 'info' | 'success' | 'danger' | 'neutral';
 
@@ -10,6 +10,7 @@ interface StatusMeta {
 
 export const ORDER_STATUS_META: Record<OrderStatusCode, StatusMeta> = {
   AWAITING_PAYMENT: { label: 'Belum Bayar', icon: '⏳', tone: 'warning' },
+  CONFIRMED: { label: 'Dikonfirmasi', icon: '✓', tone: 'info' },
   PAID: { label: 'Dibayar', icon: '✓', tone: 'info' },
   IN_PROGRESS: { label: 'Diproses', icon: '🍲', tone: 'info' },
   COMPLETED: { label: 'Selesai', icon: '✓', tone: 'success' },
@@ -31,13 +32,27 @@ export const DAY_STATUS_META: Record<OrderDayStatusCode, StatusMeta> = {
   CANCELLED_BY_ADMIN: { label: 'Force Majeure', icon: '⚠', tone: 'danger' },
 };
 
-export const ACTIVE_ORDER_STATUSES: OrderStatusCode[] = ['PAID', 'IN_PROGRESS'];
+export const ACTIVE_ORDER_STATUSES: OrderStatusCode[] = ['CONFIRMED', 'PAID', 'IN_PROGRESS'];
 export const CANCELLED_ORDER_STATUSES: OrderStatusCode[] = [
   'CANCELLED_BY_CUSTOMER',
   'CANCELLED_BY_ADMIN',
   'EXPIRED',
   'PAYMENT_FAILED',
 ];
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { QRIS: 'QRIS', CASH: 'COD' };
+
+/** COD yang uangnya belum diterima: nominal yang harus dibayar di tempat. Null = QRIS, sudah lunas, atau batal. */
+export function cashDueOf(order: Pick<OrderDetail, 'paymentMethod' | 'paidAt' | 'statusCode' | 'grandTotal'>): number | null {
+  return order.paymentMethod === 'CASH' && !order.paidAt && !CANCELLED_ORDER_STATUSES.includes(order.statusCode)
+    ? order.grandTotal
+    : null;
+}
+
+/** Konfirmasi sebelum menandai COD diterima / diambil: uangnya otomatis tercatat sudah diterima. */
+export function cashReceivedConfirm(amount: number, from: string): [title: string, message: string] {
+  return ['Uang Tunai Sudah Diterima?', `Terima ${formatRupiah(amount)} dari ${from}. Pesanan akan ditandai lunas dan tidak bisa dikembalikan.`];
+}
 
 /** Status berikutnya yang bisa di-set staf dari layar operasional (sesuai rf_order_status_transitions). */
 export function nextDayStatus(

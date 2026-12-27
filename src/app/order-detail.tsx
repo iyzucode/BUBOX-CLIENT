@@ -13,6 +13,8 @@ import { formatPercent, serviceFeeLabel } from '@/features/order/orderCharges';
 import {
   DAY_STATUS_META,
   ORDER_STATUS_META,
+  PAYMENT_METHOD_LABEL,
+  cashDueOf,
   formatDateTime,
   formatLongDate,
   formatLongDateTime,
@@ -207,7 +209,7 @@ const PayLine: React.FC<{ label: string; value: string; note?: string | null; va
 
 /** Rangkuman Transaksi: info pesanan, pengantaran, pembelian per hari/kategori, pembayaran & riwayat status. */
 export default function OrderDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useThemeContext();
@@ -224,7 +226,8 @@ export default function OrderDetailScreen() {
   const segmentActiveBg = Brand.orange;
   const footerBtnBg = Brand.orange;
   const section = [styles.section, { backgroundColor: sectionBg, borderBottomColor: theme.border }];
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/orders'));
+  // Dari checkout COD: layar sebelumnya adalah keranjang yang sudah kosong, jadi kembali ke daftar pesanan
+  const goBack = () => (from !== 'checkout' && router.canGoBack() ? router.back() : router.replace('/orders'));
 
   const groups = useMemo(
     () => (order ? (mode === 'day' ? groupByDay(order, formatAmount) : groupByCategory(order, formatAmount)) : []),
@@ -425,8 +428,14 @@ export default function OrderDetailScreen() {
             <PayLine label={`Pajak (${formatPercent(order.taxPercent)})`} value={formatAmount(order.taxAmount)} />
             <PayLine
               label="Metode pembayaran"
-              note={order.paidAt ? `Dibayar ${formatLongDateTime(order.paidAt)}` : null}
-              value="QRIS"
+              note={
+                order.paidAt
+                  ? `Dibayar ${formatLongDateTime(order.paidAt)}`
+                  : cashDueOf(order) != null
+                    ? `Bayar tunai saat pesanan ${isDelivery ? 'diantar' : 'diambil'}`
+                    : null
+              }
+              value={PAYMENT_METHOD_LABEL[order.paymentMethod]}
             />
           </View>
           <View style={[styles.dashed, { borderTopColor: theme.textSecondary }]} />

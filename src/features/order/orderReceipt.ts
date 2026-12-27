@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { groupByCategory } from '@/components/order/OrderBreakdown';
 import { Brand } from '@/constants/theme';
 import { formatPercent, serviceFeeLabel } from '@/features/order/orderCharges';
-import { ORDER_STATUS_META, formatLongDateTime } from '@/features/order/orderStatus';
+import { ORDER_STATUS_META, PAYMENT_METHOD_LABEL, formatLongDateTime } from '@/features/order/orderStatus';
 import type { OrderDetail } from '@/types/order';
 import { saveImageFile } from '@/utils/imageFile';
 
@@ -160,7 +160,7 @@ function layout(ctx: CanvasRenderingContext2D, order: OrderDetail, draw: boolean
     row('Tanggal bayar', formatLongDateTime(order.paidAt), { weight: 400, color: C.muted });
     y += 6;
   }
-  row('Metode pembayaran', 'QRIS', { weight: 400, color: C.muted });
+  row('Metode pembayaran', PAYMENT_METHOD_LABEL[order.paymentMethod], { weight: 400, color: C.muted });
 
   divider(false, 14, 16);
 

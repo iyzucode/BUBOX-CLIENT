@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ScreenHeaderBar } from '@/components/ui/ScreenHeaderBar';
 import { VoucherTicket } from '@/components/voucher/VoucherTicket';
+import { useCheckoutTotals } from '@/features/order/useCheckoutTotals';
 import { useCheckVoucher, useAvailableVouchers } from '@/features/voucher/useVouchers';
 import { useTheme } from '@/hooks/use-theme';
 import { getApiErrorMessage } from '@/services/apiError';
@@ -32,7 +33,8 @@ export default function VoucherScreen() {
   const selectedVoucher = useCartStore((s) => s.selectedVoucher);
   const setSelectedVoucher = useCartStore((s) => s.setSelectedVoucher);
 
-  const { data: vouchers, isPending, isError, error, refetch } = useAvailableVouchers(subtotal);
+  const { paymentMethod } = useCheckoutTotals();
+  const { data: vouchers, isPending, isError, error, refetch } = useAvailableVouchers(subtotal, paymentMethod);
   const checkVoucher = useCheckVoucher();
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export default function VoucherScreen() {
     if (!trimmed || checkVoucher.isPending) return;
     setCodeError(null);
     checkVoucher.mutate(
-      { code: trimmed, subtotal, paymentMethod: 'QRIS' },
+      { code: trimmed, subtotal, paymentMethod },
       {
         onSuccess: (voucher) => {
           if (voucher.isEligible) choose(voucher);
