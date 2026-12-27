@@ -1,4 +1,4 @@
-import { OrderDayStatusCode, OrderStatusCode } from '@/types/order';
+import { OrderDayStatusCode, OrderStatusCode, PaymentCheck } from '@/types/order';
 
 export type StatusTone = 'warning' | 'info' | 'success' | 'danger' | 'neutral';
 
@@ -134,4 +134,18 @@ export function formatLongDateTime(iso: string | null): string {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
   return `${date.getDate()} ${LONG_MONTHS[date.getMonth()]} ${date.getFullYear()}, ${hh}:${mm}`;
+}
+
+/** Kalimat hasil "Cek status pembayaran"; jamnya menandakan pengecekan mana yang ditampilkan. */
+export function paymentCheckMessage(check: PaymentCheck, checkedAt: number): string {
+  const d = new Date(checkedAt);
+  const prefix = `Dicek ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+  if (check.paidAt) {
+    return check.needsReview
+      ? `${prefix} · uang sudah masuk, tetapi pembayarannya perlu ditinjau admin.`
+      : `${prefix} · pembayaran sudah diterima.`;
+  }
+  if (!check.gatewayStatus) return `${prefix} · transaksi tidak ditemukan di Midtrans.`;
+  if (check.gatewayStatus === 'expire') return `${prefix} · QRIS kedaluwarsa dan tidak ada pembayaran yang masuk.`;
+  return `${prefix} · belum ada pembayaran yang masuk.`;
 }

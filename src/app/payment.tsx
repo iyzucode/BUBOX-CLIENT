@@ -11,10 +11,10 @@ import { AdminIcon } from '@/components/ui/AdminIcon';
 import { ScreenHeaderBar } from '@/components/ui/ScreenHeaderBar';
 import { Brand } from '@/constants/theme';
 import { useThemeContext } from '@/context/ThemeContext';
-import { formatRupiah, toneColors } from '@/features/order/orderStatus';
+import { formatRupiah, paymentCheckMessage, toneColors } from '@/features/order/orderStatus';
 import { renderQrisImage } from '@/features/order/qrisImage';
 import { formatCountdown, useCountdown } from '@/features/order/useCountdown';
-import { useCancelOrder, useOrderDetail, usePaymentStatus } from '@/features/order/useOrders';
+import { useCancelOrder, useCheckPayment, useOrderDetail, usePaymentStatus } from '@/features/order/useOrders';
 import { useCustomerLayout } from '@/hooks/use-customer-layout';
 import { getApiErrorMessage } from '@/services/apiError';
 import type { OrderDetail } from '@/types/order';
@@ -63,6 +63,7 @@ export default function PaymentScreen() {
   usePaymentStatus(id, order?.statusCode);
 
   const cancelOrder = useCancelOrder();
+  const checkPayment = useCheckPayment();
   const remaining = useCountdown(order?.paymentDueAt);
   const [qrAction, setQrAction] = useState<'share' | 'save' | null>(null);
 
@@ -79,6 +80,15 @@ export default function PaymentScreen() {
       { id },
       { onError: (error) => showAlert('Gagal Membatalkan', getApiErrorMessage(error, 'Pesanan tidak dapat dibatalkan.'), { tone: 'error' }) }
     );
+  };
+
+  // Bila ternyata sudah dibayar, detail pesanan diambil ulang dan layar berganti ke "Pembayaran Berhasil"
+  const handleCheckPayment = () => {
+    if (!id) return;
+    checkPayment.mutate(id, {
+      onError: (error) =>
+        showAlert('Gagal Mengecek', getApiErrorMessage(error, 'Status pembayaran belum bisa dicek. Coba lagi sebentar.'), { tone: 'error' }),
+    });
   };
 
   const runQrAction = async (action: 'share' | 'save') => {
@@ -226,6 +236,34 @@ export default function PaymentScreen() {
           </View>
 
           <Pressable
+            onPress={handleCheckPayment}
+            disabled={checkPayment.isPending}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.actionBtn,
+              { backgroundColor: theme.primary, opacity: checkPayment.isPending ? 0.6 : pressed ? 0.85 : 1 },
+              styles.clickable,
+            ]}
+          >
+            {checkPayment.isPending ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <ThemedText style={styles.actionBtnText}>Cek Status Pembayaran</ThemedText>
+            )}
+          </Pressable>
+
+          <View style={styles.waitingRow} accessibilityLiveRegion="polite">
+            {checkPayment.data ? (
+              <ThemedText style={[styles.muted, { color: theme.textSecondary }]}>{paymentCheckMessage(checkPayment.data, checkPayment.submittedAt)}</ThemedText>
+            ) : (
+              <>
+                <ActivityIndicator size="small" color={theme.primary} />
+                <ThemedText style={[styles.muted, { color: theme.textSecondary }]}>Menunggu pembayaran…</ThemedText>
+              </>
+            )}
+          </View>
+
+          <Pressable
             onPress={handleCancel}
             disabled={cancelOrder.isPending}
             accessibilityRole="button"
@@ -241,13 +279,6 @@ export default function PaymentScreen() {
               <ThemedText style={styles.actionBtnText}>Batalkan Pesanan</ThemedText>
             )}
           </Pressable>
-
-          <View style={styles.waitingRow}>
-            <ActivityIndicator size="small" color={theme.primary} />
-            <ThemedText style={[styles.muted, { color: theme.textSecondary }]}>
-              Menunggu pembayaran…
-            </ThemedText>
-          </View>
         </View>
 
         <OrderBreakdown order={order} />
@@ -332,7 +363,7 @@ const styles = StyleSheet.create({
   },
   qrActionText: { color: '#FFFFFF', fontSize: 13, lineHeight: 18, fontWeight: '600' },
   actionBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  waitingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
+  waitingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, marginBottom: 8 },
   primaryBtn: {
     marginTop: 8,
     paddingHorizontal: 22,

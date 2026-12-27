@@ -14,6 +14,7 @@ import {
   OrderDetail,
   OrderDayStatusCode,
   OrderPaymentStatus,
+  PaymentCheck,
   OrderSearchParams,
   OrderSettings,
   OrderStatusCode,
@@ -104,6 +105,15 @@ export const usePaymentStatus = (id?: string, currentStatus?: OrderStatusCode) =
     enabled: !!token && !!id && isAwaiting,
     refetchInterval: (query) =>
       !query.state.data || query.state.data.statusCode === 'AWAITING_PAYMENT' ? PAYMENT_POLL_MS : false,
+  });
+};
+
+/** Cek status pembayaran langsung ke Midtrans (cadangan bila notifikasi terlambat). Dipakai pelanggan & admin. */
+export const useCheckPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation<PaymentCheck, ApiError, string>({
+    mutationFn: async (id) => (await api.post<PaymentCheck>('/Order/CheckPayment', null, { params: { id } })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ORDER_QUERY_KEYS.all }),
   });
 };
 

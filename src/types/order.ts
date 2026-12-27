@@ -101,6 +101,16 @@ export interface OrderPaymentStatus {
   cancelReason: string | null;
 }
 
+/** POST /Order/CheckPayment: hasil bertanya langsung ke Midtrans. */
+export interface PaymentCheck {
+  orderId: string;
+  statusCode: OrderStatusCode;
+  /** Status transaksi di Midtrans (pending, settlement, expire, ...). Null = tidak ditemukan. */
+  gatewayStatus: string | null;
+  paidAt: string | null;
+  needsReview: boolean;
+}
+
 export interface CreateOrderResponse {
   orderId: string;
   orderNumber: string;

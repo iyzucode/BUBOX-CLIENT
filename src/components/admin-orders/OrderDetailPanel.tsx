@@ -15,9 +15,11 @@ import {
   formatRupiah,
   formatShortDate,
   nextDayStatus,
+  paymentCheckMessage,
   toneColors,
 } from '@/features/order/orderStatus';
 import { useAdminOrderDetail } from '@/features/order/useAdminBoard';
+import { useCheckPayment } from '@/features/order/useOrders';
 import { openExternal, whatsappUrl } from '@/features/outlet/outletUtils';
 import { useTheme } from '@/hooks/use-theme';
 import { getApiErrorMessage } from '@/services/apiError';
@@ -52,6 +54,7 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
   const theme = useTheme();
   const { isDark } = useThemeContext();
   const { data, isPending, isError, error } = useAdminOrderDetail(orderId);
+  const checkPayment = useCheckPayment();
   const muted = { color: theme.textSecondary };
   const strong = { color: theme.text };
   const section = [styles.section, { borderColor: theme.border }];
@@ -69,6 +72,9 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
     // Uang masuk untuk pesanan yang sudah ditutup: paidAt hanya ada di pembayaran, bukan di pesanan
     const latePaidAt = order.paidAt ? null : order.payment?.paidAt ?? null;
     const paidOrRunning = ['PAID', 'IN_PROGRESS', 'COMPLETED'].includes(order.statusCode);
+    // Pesanan yang ditutup tanpa bayar ikut bisa dicek: uangnya mungkin masuk belakangan
+    const canCheckPayment = canManage && !order.paidAt && !latePaidAt && !data.paymentRefundedAt && !!order.payment;
+    const checked = checkPayment.variables === order.id ? checkPayment : null;
     const refundPendingDays = order.days.filter((d) => d.requiresManualRefund && !assignment(d.id)?.refundedAt);
 
     return (
@@ -129,6 +135,28 @@ export const OrderDetailPanel: React.FC<OrderDetailPanelProps> = ({
                 ? `Uang masuk · ${formatDateTime(latePaidAt)}`
                 : unpaid ? `Menunggu bayar · batas ${formatTime(order.paymentDueAt)}` : 'Tidak dibayar'}
           </ThemedText>
+          {canCheckPayment ? (
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => checkPayment.mutate(order.id)}
+                disabled={checkPayment.isPending}
+                accessibilityRole="button"
+                style={[styles.btn, clickable, { borderColor: theme.border, opacity: checkPayment.isPending ? 0.6 : 1 }]}
+              >
+                <View style={styles.iconLine}>
+                  <AdminIcon name="refresh" color={theme.textSecondary} size={14} />
+                  <ThemedText style={[styles.btnText, strong]}>{checkPayment.isPending ? 'Mengecek…' : 'Cek status di Midtrans'}</ThemedText>
+                </View>
+              </Pressable>
+            </View>
+          ) : null}
+          {checked?.isError ? (
+            <ThemedText style={[styles.small, { color: theme.danger }]}>
+              {getApiErrorMessage(checked.error, 'Status pembayaran belum bisa dicek. Coba lagi sebentar.')}
+            </ThemedText>
+          ) : checked?.data ? (
+            <ThemedText style={[styles.small, muted]} accessibilityLiveRegion="polite">{paymentCheckMessage(checked.data, checked.submittedAt)}</ThemedText>
+          ) : null}
         </View>
 
         {/* Tujuan */}
