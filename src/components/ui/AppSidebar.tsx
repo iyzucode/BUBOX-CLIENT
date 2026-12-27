@@ -12,7 +12,8 @@ import { ThemedText } from '@/components/themed-text';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthStore } from '@/store/useAuthStore';
-import { canManageKnowledge, canViewProfit, canViewSalesReport, isDriverOnly } from '@/features/auth/roles';
+import { canOpenAdminPath, hasAdminAccess } from '@/features/auth/adminAccess';
+import { isDriverOnly } from '@/features/auth/roles';
 import { DRIVER_HOME } from '@/features/auth/useDriverAreaRedirect';
 import { useLogout } from '@/features/auth/useLogout';
 
@@ -54,14 +55,6 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'admin-cutoff', label: 'Cutoff', path: '/admin/cutoff', group: 'Pengaturan' },
   { id: 'admin-payment', label: 'Pembayaran', path: '/admin/payment', group: 'Pengaturan' },
 ];
-
-/** Menu yang hanya tampil untuk peran tertentu; yang tidak terdaftar tampil untuk semua peran kantor. */
-const NAV_ACCESS: Record<string, (roles: string[] | undefined) => boolean> = {
-  'admin-sales-report': canViewSalesReport,
-  'admin-menu-costs': canViewProfit,
-  'admin-book-closing': canViewProfit,
-  'admin-knowledge': canManageKnowledge,
-};
 
 /** Driver hanya memakai Papan Antar; layar admin lain tidak ditampilkan. */
 const DRIVER_NAV_ITEMS = ADMIN_NAV_ITEMS.filter((item) => item.path === DRIVER_HOME);
@@ -423,8 +416,7 @@ export const AppSidebar: React.FC = () => {
   const role = primaryRole(user?.roles);
   // Singkatan dipakai selama sidebar tertutup / sedang membuka (teks lengkap belum muat)
   const compactRole = isCollapsed || !showText;
-  // Selalu aktifkan akses Panel Admin di masa development
-  const hasAdminRole = true;
+  const hasAdminRole = hasAdminAccess(user?.roles);
 
   const toggleSidebar = () => {
     if (expandTimerRef.current) {
@@ -472,7 +464,7 @@ export const AppSidebar: React.FC = () => {
   const currentNavItems = isAdminArea
     ? isDriverOnly(user?.roles)
       ? DRIVER_NAV_ITEMS
-      : ADMIN_NAV_ITEMS.filter((item) => !NAV_ACCESS[item.id] || NAV_ACCESS[item.id](user?.roles))
+      : ADMIN_NAV_ITEMS.filter((item) => canOpenAdminPath(item.path, user?.roles))
     : [
         ...CUSTOMER_NAV_ITEMS,
         ...(hasAdminRole

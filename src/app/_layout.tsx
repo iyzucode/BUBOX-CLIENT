@@ -11,8 +11,10 @@ import { AppDialogHost } from '@/components/ui/AppDialog';
 import { CUSTOMER_MAX_WIDTH } from '@/hooks/use-customer-layout';
 import { useDesktopViewport } from '@/hooks/use-desktop-viewport';
 import { useHydrated } from '@/hooks/use-hydrated';
+import { hasAdminAccess, isAdminPath } from '@/features/auth/adminAccess';
 import { useDriverAreaRedirect } from '@/features/auth/useDriverAreaRedirect';
 import { useSessionExpiryRedirect } from '@/features/auth/useSessionExpiryRedirect';
+import { useAuthStore } from '@/store/useAuthStore';
 
 
 function RootLayoutContent() {
@@ -28,7 +30,9 @@ function RootLayoutContent() {
 
   // Admin & role internal: layout desktop dengan sidebar, dikunci ke tampilan desktop (web) walau
   // dibuka di HP. Customer: tanpa sidebar, konten dibatasi 768px di tengah layar.
-  const isAdminArea = pathname === '/admin' || pathname.startsWith('/admin/');
+  // Tanpa peran staf, /admin menampilkan 404 (admin/_layout.tsx) dengan tampilan customer biasa.
+  const isStaff = useAuthStore((s) => hasAdminAccess(s.user?.roles));
+  const isAdminArea = isAdminPath(pathname) && isStaff;
   useDesktopViewport(isAdminArea);
   // Di web, area admin selalu desktop (viewport dikunci 1280px). Lebar dari useWindowDimensions tetap
   // lebar fisik HP (react-native-web menghitungnya dari visualViewport × zoom), jadi tidak dipakai di sini.
@@ -80,29 +84,8 @@ function RootLayoutContent() {
             <Stack.Screen name="order-detail" />
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="oauth-redirect" />
-            <Stack.Screen name="admin/index" />
-            <Stack.Screen name="admin/menu" />
-            <Stack.Screen name="admin/menu-form" />
-            <Stack.Screen name="admin/menu-categories" />
-            <Stack.Screen name="admin/orders" />
-            <Stack.Screen name="admin/sales-report" />
-            <Stack.Screen name="admin/menu-costs" />
-            <Stack.Screen name="admin/book-closing" />
-            <Stack.Screen name="admin/book-closing-detail" />
-            <Stack.Screen name="admin/delivery-board" />
-            <Stack.Screen name="admin/kitchen-validation" />
-            <Stack.Screen name="admin/kitchen" />
-            <Stack.Screen name="admin/delivery-areas" />
-            <Stack.Screen name="admin/delivery-zones" />
-            <Stack.Screen name="admin/outlets" />
-            <Stack.Screen name="admin/outlet-form" />
-            <Stack.Screen name="admin/settings" />
-            <Stack.Screen name="admin/cutoff" />
-            <Stack.Screen name="admin/payment" />
-            <Stack.Screen name="admin/home-content" />
-            <Stack.Screen name="admin/knowledge" />
-            <Stack.Screen name="admin/vouchers" />
-            <Stack.Screen name="admin/voucher-form" />
+            <Stack.Screen name="admin" />
+            <Stack.Screen name="+not-found" />
           </Stack>
         </View>
       </View>

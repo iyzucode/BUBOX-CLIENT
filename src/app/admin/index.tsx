@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { canOpenAdminPath } from '@/features/auth/adminAccess';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useGetWeeklyMenu } from '@/features/menu/useMenu';
 
@@ -21,6 +22,8 @@ export default function AdminDashboardScreen() {
   const theme = useTheme();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  // Pintasan pengantaran & pengaturan hanya untuk yang boleh membukanya (Admin & Super Admin)
+  const canManage = canOpenAdminPath('/admin/outlets', user?.roles);
   const { data: weeklyData, isLoading, refetch } = useGetWeeklyMenu();
 
   const totalMenus = weeklyData?.totalMenus ?? 0;
@@ -163,6 +166,8 @@ export default function AdminDashboardScreen() {
                 <ThemedText style={[styles.actionArrow, { color: theme.primary }]}>➔</ThemedText>
               </Pressable>
 
+              {canManage ? (
+              <>
               <Pressable
                 onPress={() => router.push('/admin/delivery-areas')}
                 style={({ pressed }) => [
@@ -270,6 +275,9 @@ export default function AdminDashboardScreen() {
                 </View>
                 <ThemedText style={[styles.actionArrow, { color: '#64748B' }]}>➔</ThemedText>
               </Pressable>
+
+              </>
+              ) : null}
 
               <Pressable
                 onPress={() => router.push('/')}
