@@ -12,14 +12,17 @@ export function useStaffSteps() {
   const bulk = useBulkDayStatus();
 
   /** Langkah awal (berangkat / diterima di outlet): langsung tersimpan. */
-  const advance = (day: DailyOrderDay, statusCode: OrderDayStatusCode) =>
+  const advance = (day: DailyOrderDay, statusCode: OrderDayStatusCode, onSaved?: () => void) =>
     single.mutate(
       { orderDayId: day.orderDayId, statusCode },
-      { onError: (error) => showAlert('Gagal Memperbarui', getApiErrorMessage(error, 'Status tidak dapat diubah.'), { tone: 'error' }) }
+      {
+        onSuccess: onSaved,
+        onError: (error) => showAlert('Gagal Memperbarui', getApiErrorMessage(error, 'Status tidak dapat diubah.'), { tone: 'error' }),
+      }
     );
 
   /** Langkah terakhir (terkirim / diambil): tidak bisa dibatalkan, jadi selalu dikonfirmasi; COD sekaligus konfirmasi uang. */
-  const finish = async (day: DailyOrderDay, statusCode: 'DELIVERED' | 'PICKED_UP') => {
+  const finish = async (day: DailyOrderDay, statusCode: 'DELIVERED' | 'PICKED_UP', onSaved?: () => void) => {
     const name = day.address?.recipientName ?? day.customerName;
     const [title, message] =
       day.cashDue != null
@@ -28,7 +31,7 @@ export function useStaffSteps() {
           ? ['Pesanan Sudah Terkirim?', `Pesanan ${name} akan ditandai terkirim dan tidak bisa dikembalikan.`]
           : ['Pesanan Sudah Diambil?', `Pesanan ${name} akan ditandai sudah diambil dan tidak bisa dikembalikan.`];
     const confirmText = day.cashDue != null ? 'Uang diterima' : statusCode === 'DELIVERED' ? 'Ya, terkirim' : 'Ya, diambil';
-    if (await confirmAction(title, message, { confirmText, tone: 'info' })) advance(day, statusCode);
+    if (await confirmAction(title, message, { confirmText, tone: 'info' })) advance(day, statusCode, onSaved);
   };
 
   const advanceAll = async (days: DailyOrderDay[], statusCode: OrderDayStatusCode, title: string, message: string, doneText: string) => {

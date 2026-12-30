@@ -2,23 +2,15 @@ import React from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { StatusBadge } from '@/components/order/StatusBadge';
-import { StaffIcon, StaffIconName } from '@/components/staff/StaffIcons';
+import { StaffCash } from '@/components/staff/StaffCash';
+import { StaffContact } from '@/components/staff/StaffContact';
+import { StaffIcon } from '@/components/staff/StaffIcons';
 import { ThemedText } from '@/components/themed-text';
 import { useThemeContext } from '@/context/ThemeContext';
 import { formatTime, shortOrderNumber } from '@/features/order/adminBoardUtils';
 import { formatRupiah, toneColors } from '@/features/order/orderStatus';
-import { openExternal, whatsappUrl } from '@/features/outlet/outletUtils';
 import { useTheme } from '@/hooks/use-theme';
 import type { DailyOrderDay } from '@/types/order';
-
-/** Rute ke alamat: titik peta bila ada, selain itu teks alamatnya. */
-function directionsUrl(address: NonNullable<DailyOrderDay['address']>): string {
-  const destination =
-    address.latitude != null && address.longitude != null
-      ? `${address.latitude},${address.longitude}`
-      : [address.fullAddress, address.subdistrict, address.city, address.province].filter(Boolean).join(', ');
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
-}
 
 interface StaffOrderCardProps {
   day: DailyOrderDay;
@@ -33,14 +25,9 @@ interface StaffOrderCardProps {
   outletName?: string;
 }
 
-/** Satu pesanan di layar driver / outlet: siapa, ke mana, isinya, uang yang ditagih, dan satu tombol langkah berikutnya. */
+/** Satu pesanan di layar outlet: siapa, isinya, uang yang ditagih, dan satu tombol langkah berikutnya. */
 export const StaffOrderCard: React.FC<StaffOrderCardProps> = ({ day, action, busy, disabled, hint, outletName }) => {
   const theme = useTheme();
-  const { isDark } = useThemeContext();
-  const { address } = day;
-  const phone = address?.phoneNumber ?? day.customerPhone ?? null;
-  const cash = toneColors('warning', isDark);
-  const paidCash = toneColors('success', isDark);
   const muted = { color: theme.textSecondary };
   const strong = { color: theme.text };
   const portions = day.items.reduce((sum, i) => sum + i.qty, 0);
@@ -49,22 +36,13 @@ export const StaffOrderCard: React.FC<StaffOrderCardProps> = ({ day, action, bus
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <View style={styles.top}>
         <View style={styles.flex}>
-          <ThemedText style={[styles.name, strong]}>{address?.recipientName ?? day.customerName}</ThemedText>
+          <ThemedText style={[styles.name, strong]}>{day.customerName}</ThemedText>
           <ThemedText style={[styles.small, muted]}>
             {shortOrderNumber(day.orderNumber)} · {portions} porsi{outletName ? ` · ${outletName}` : ''}
           </ThemedText>
         </View>
         <StatusBadge kind="day" status={day.statusCode} size="sm" showIcon={false} />
       </View>
-
-      {address ? (
-        <View>
-          <ThemedText style={[styles.body, strong]}>
-            {address.fullAddress}, {address.subdistrict}, {address.city}
-          </ThemedText>
-          {address.notes ? <ThemedText style={[styles.small, muted]}>Patokan: {address.notes}</ThemedText> : null}
-        </View>
-      ) : null}
 
       <View style={[styles.items, { borderColor: theme.border }]}>
         {day.items.map((i) => (
@@ -76,27 +54,9 @@ export const StaffOrderCard: React.FC<StaffOrderCardProps> = ({ day, action, bus
         {day.notes ? <ThemedText style={[styles.small, muted]}>Catatan: {day.notes}</ThemedText> : null}
       </View>
 
-      {day.cashDue != null ? (
-        <View style={[styles.cash, { backgroundColor: cash.bg }]}>
-          <ThemedText style={[styles.small, { color: cash.text }]}>Tagih tunai (COD)</ThemedText>
-          <ThemedText style={[styles.cashAmount, { color: cash.text }]}>{formatRupiah(day.cashDue)}</ThemedText>
-        </View>
-      ) : day.cashReceived != null ? (
-        <View style={[styles.cash, { backgroundColor: paidCash.bg }]}>
-          <ThemedText style={[styles.small, { color: paidCash.text }]}>Tunai diterima</ThemedText>
-          <ThemedText style={[styles.cashAmount, { color: paidCash.text }]}>{formatRupiah(day.cashReceived)}</ThemedText>
-        </View>
-      ) : (
-        <ThemedText style={[styles.small, { color: paidCash.text }]}>Sudah lunas, tidak perlu menagih</ThemedText>
-      )}
+      <StaffCash day={day} />
 
-      {address || phone ? (
-        <View style={styles.contacts}>
-          {address ? <ContactButton icon="map" label="Maps" onPress={() => openExternal(directionsUrl(address))} /> : null}
-          {phone ? <ContactButton icon="whatsapp" label="WhatsApp" onPress={() => openExternal(whatsappUrl(phone))} /> : null}
-          {phone ? <ContactButton icon="phone" label="Telepon" onPress={() => openExternal(`tel:${phone.replace(/[^\d+]/g, '')}`)} /> : null}
-        </View>
-      ) : null}
+      {day.customerPhone ? <StaffContact phone={day.customerPhone} /> : null}
 
       {action ? (
         <Pressable
@@ -115,21 +75,6 @@ export const StaffOrderCard: React.FC<StaffOrderCardProps> = ({ day, action, bus
   );
 };
 
-const ContactButton: React.FC<{ icon: StaffIconName; label: string; onPress: () => void }> = ({ icon, label, onPress }) => {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.contact, clickable, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
-      accessibilityRole="link"
-      accessibilityLabel={label}
-    >
-      <StaffIcon name={icon} color={theme.secondary} size={18} />
-      <ThemedText style={[styles.contactText, { color: theme.secondary }]} numberOfLines={1}>{label}</ThemedText>
-    </Pressable>
-  );
-};
-
 /** Pesanan yang sudah selesai: satu baris saja supaya yang masih berjalan tetap mudah dicari. */
 export const StaffDoneRow: React.FC<{ day: DailyOrderDay }> = ({ day }) => {
   const theme = useTheme();
@@ -139,7 +84,7 @@ export const StaffDoneRow: React.FC<{ day: DailyOrderDay }> = ({ day }) => {
       <StaffIcon name="check" color={toneColors('success', isDark).text} size={18} />
       <View style={styles.flex}>
         <ThemedText style={[styles.body, styles.bold, { color: theme.text }]} numberOfLines={1}>
-          {day.address?.recipientName ?? day.customerName}
+          {day.customerName}
         </ThemedText>
         <ThemedText style={[styles.small, { color: theme.textSecondary }]}>
           {shortOrderNumber(day.orderNumber)} · pukul {formatTime(day.statusChangedAt)}
@@ -211,11 +156,6 @@ const styles = StyleSheet.create({
   items: { borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 10, gap: 4 },
   itemRow: { flexDirection: 'row', gap: 8 },
   qty: { minWidth: 26, fontWeight: '700' },
-  cash: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  cashAmount: { fontSize: 18, lineHeight: 24, fontWeight: '800' },
-  contacts: { flexDirection: 'row', gap: 8 },
-  contact: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderRadius: 12, paddingHorizontal: 6 },
-  contactText: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   action: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   actionText: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
   section: { gap: 10, marginTop: 4 },

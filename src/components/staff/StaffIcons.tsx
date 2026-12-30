@@ -3,10 +3,10 @@ import { Platform } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 
-export type StaffIconName = 'map' | 'whatsapp' | 'phone' | 'refresh' | 'back' | 'next' | 'search' | 'check';
+export type StaffIconName = 'map' | 'whatsapp' | 'phone' | 'refresh' | 'back' | 'next' | 'search' | 'check' | 'store' | 'delivery';
 
 const FALLBACK: Record<StaffIconName, string> = {
-  map: '📍', whatsapp: '💬', phone: '📞', refresh: '↻', back: '‹', next: '›', search: '🔍', check: '✓',
+  map: '📍', whatsapp: '💬', phone: '📞', refresh: '↻', back: '‹', next: '›', search: '🔍', check: '✓', store: '▣', delivery: '➜',
 };
 
 const PATHS: Record<StaffIconName, React.ReactNode> = {
@@ -40,11 +40,25 @@ const PATHS: Record<StaffIconName, React.ReactNode> = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  store: (
+    <>
+      <path d="M3 9l1.5-5h15L21 9" />
+      <path d="M4.5 11.5V20h15v-8.5" />
+      <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+    </>
+  ),
+  delivery: (
+    <g fill="currentColor" stroke="none">
+      <path d="M19 7c0-1.100-.9-2-2-2h-3v2h3v2.650L13.520 14H10V9H6c-2.210 0-4 1.790-4 4v3h2c0 1.660 1.340 3 3 3s3-1.340 3-3h4.480L19 10.350V7zM7 17c-.550 0-1-.450-1-1h2c0 .550-.450 1-1 1z" />
+      <path d="M5 6h5v2H5z" />
+      <path d="M19 13c-1.660 0-3 1.340-3 3s1.340 3 3 3 3-1.340 3-3-1.340-3-3-3zm0 4c-.550 0-1-.450-1-1s.450-1 1-1 1 .450 1 1-.450 1-1 1z" />
+    </g>
+  ),
 };
 
 export const StaffIcon: React.FC<{ name: StaffIconName; color: string; size?: number }> = ({ name, color, size = 20 }) =>
   Platform.OS === 'web' ? (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color }} aria-hidden>
       {PATHS[name]}
     </svg>
   ) : (

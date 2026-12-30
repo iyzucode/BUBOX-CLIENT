@@ -13,14 +13,17 @@ interface ScreenHeaderBarProps {
   maxWidth?: number | '100%';
   /** Ikon tombol kiri: panah kembali (default) atau rumah (ke Beranda). */
   icon?: 'back' | 'home';
+  /** Warna latar di mode terang (default navy). */
+  color?: string;
 }
 
-/** Header navy: tombol bulat di kiri, judul di kanan (pola screen Alamat). */
+/** Header berwarna: tombol bulat di kiri, judul di kanan (pola screen Alamat). */
 export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = ({
   title,
   onBack,
   maxWidth = '100%',
   icon = 'back',
+  color = Brand.navy,
 }) => {
   const { isDark } = useThemeContext();
   const insets = useSafeAreaInsets();
@@ -31,7 +34,7 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = ({
         styles.bar,
         {
           paddingTop: insets.top > 0 ? insets.top + 8 : 16,
-          backgroundColor: isDark ? '#141416' : Brand.navy,
+          backgroundColor: isDark ? '#141416' : color,
         },
       ]}
     >

@@ -158,6 +158,8 @@ export const useDailyDeliveries = (date: string, enabled = true) =>
       (await api.get<DailyDeliveries>('/OrderAdmin/GetDailyDeliveries', { params: { date } })).data,
     enabled: !!date && enabled,
     refetchInterval: 60_000,
+    // Driver membuka lagi HP-nya: langsung ambil yang terbaru
+    refetchOnWindowFocus: true,
   });
 
 /** Pesanan Ambil Sendiri di outlet yang dijaga penjual ini. */

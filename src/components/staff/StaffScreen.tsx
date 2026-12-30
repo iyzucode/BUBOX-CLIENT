@@ -30,7 +30,16 @@ export const StaffGate: React.FC<{ allow: (roles: string[] | undefined) => boole
   return allowed ? children : <NotFoundScreen />;
 };
 
-interface StaffScreenProps {
+interface StaffBodyProps {
+  isLoading: boolean;
+  isRefreshing: boolean;
+  onRefresh: () => void;
+  /** Pesan gagal memuat; daftar diganti pesan ini + tombol coba lagi. */
+  error: string | null;
+  children: React.ReactNode;
+}
+
+interface StaffScreenProps extends StaffBodyProps {
   title: string;
   subtitle: string;
   /** yyyy-MM-dd */
@@ -39,12 +48,6 @@ interface StaffScreenProps {
   onChangeDate: (date: string | null) => void;
   /** Pindah ke layar kerja lain bagi petugas dengan dua peran. */
   switchTo?: { label: string; href: '/driver' | '/outlet' };
-  isLoading: boolean;
-  isRefreshing: boolean;
-  onRefresh: () => void;
-  /** Pesan gagal memuat; daftar diganti pesan ini + tombol coba lagi. */
-  error: string | null;
-  children: React.ReactNode;
 }
 
 /** Kerangka layar kerja petugas lapangan di HP: header, pilihan tanggal, muat ulang, dan isi. */
@@ -101,26 +104,37 @@ export const StaffScreen: React.FC<StaffScreenProps> = (p) => {
         </View>
       </View>
 
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 32 }]}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={p.isRefreshing} onRefresh={p.onRefresh} />}
-      >
-        {p.isLoading ? (
-          <ActivityIndicator style={styles.loader} color={theme.primary} />
-        ) : p.error ? (
-          <View style={[styles.notice, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <ThemedText style={[styles.noticeText, { color: theme.text }]}>{p.error}</ThemedText>
-            <Pressable onPress={p.onRefresh} style={[styles.retry, clickable, { borderColor: theme.primary }]} accessibilityRole="button">
-              <ThemedText style={[styles.retryText, { color: theme.primary }]}>Coba lagi</ThemedText>
-            </Pressable>
-          </View>
-        ) : (
-          p.children
-        )}
-      </ScrollView>
+      <StaffBody isLoading={p.isLoading} isRefreshing={p.isRefreshing} onRefresh={p.onRefresh} error={p.error}>
+        {p.children}
+      </StaffBody>
     </View>
+  );
+};
+
+/** Isi layar yang bisa digulir: memuat, gagal, atau daftarnya. */
+export const StaffBody: React.FC<StaffBodyProps> = (p) => {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 32 }]}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={p.isRefreshing} onRefresh={p.onRefresh} />}
+    >
+      {p.isLoading ? (
+        <ActivityIndicator style={styles.loader} color={theme.primary} />
+      ) : p.error ? (
+        <View style={[styles.notice, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <ThemedText style={[styles.noticeText, { color: theme.text }]}>{p.error}</ThemedText>
+          <Pressable onPress={p.onRefresh} style={[styles.retry, clickable, { borderColor: theme.primary }]} accessibilityRole="button">
+            <ThemedText style={[styles.retryText, { color: theme.primary }]}>Coba lagi</ThemedText>
+          </Pressable>
+        </View>
+      ) : (
+        p.children
+      )}
+    </ScrollView>
   );
 };
 
