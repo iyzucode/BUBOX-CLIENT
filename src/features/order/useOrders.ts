@@ -10,6 +10,7 @@ import {
   CreateOrderResponse,
   DailyDeliveries,
   DailyProduction,
+  OutletPickups,
   OrderCutoffInfo,
   OrderDetail,
   OrderDayStatusCode,
@@ -33,6 +34,7 @@ export const ORDER_QUERY_KEYS = {
   adminList: (params: OrderSearchParams) => [...ORDER_QUERY_KEYS.all, 'admin', params] as const,
   production: (date: string) => [...ORDER_QUERY_KEYS.all, 'production', date] as const,
   deliveries: (date: string) => [...ORDER_QUERY_KEYS.all, 'deliveries', date] as const,
+  outletPickups: (date: string) => [...ORDER_QUERY_KEYS.all, 'outlet-pickups', date] as const,
   cutoff: ['settings', 'cutoff'] as const,
   settings: ['settings', 'order'] as const,
 };
@@ -155,6 +157,14 @@ export const useDailyDeliveries = (date: string, enabled = true) =>
     queryFn: async () =>
       (await api.get<DailyDeliveries>('/OrderAdmin/GetDailyDeliveries', { params: { date } })).data,
     enabled: !!date && enabled,
+    refetchInterval: 60_000,
+  });
+
+/** Pesanan Ambil Sendiri di outlet yang dijaga penjual ini. */
+export const useOutletPickups = (date: string) =>
+  useQuery<OutletPickups, ApiError>({
+    queryKey: ORDER_QUERY_KEYS.outletPickups(date),
+    queryFn: async () => (await api.get<OutletPickups>('/OrderAdmin/GetOutletPickups', { params: { date } })).data,
     refetchInterval: 60_000,
   });
 

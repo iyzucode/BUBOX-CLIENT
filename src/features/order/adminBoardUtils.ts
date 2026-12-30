@@ -10,6 +10,7 @@ export const DAY_TABS: { id: DayTab; label: string }[] = [
   { id: 'CONFIRMED', label: 'Dikonfirmasi' },
   { id: 'PREPARING', label: 'Disiapkan' },
   { id: 'READY', label: 'Siap' },
+  { id: 'AT_OUTLET', label: 'Di Outlet' },
   { id: 'OUT_FOR_DELIVERY', label: 'Dibawa Kurir' },
   { id: 'DONE', label: 'Selesai' },
   { id: 'CANCELLED', label: 'Dibatalkan' },
@@ -52,6 +53,7 @@ export const PAGE_SIZES = [10, 25, 50, 100];
 export const NEXT_DAY_ACTION: Partial<Record<OrderDayStatusCode, string>> = {
   PREPARING: 'Siapkan',
   READY: 'Tandai Siap',
+  AT_OUTLET: 'Tiba di Outlet',
   OUT_FOR_DELIVERY: 'Berangkatkan',
   DELIVERED: 'Tandai Diterima',
   PICKED_UP: 'Sudah Diambil',
@@ -97,7 +99,9 @@ export function dayStatusNote(row: AdminDayRow): StatusNote | null {
     case 'PREPARING':
       return { text: 'Dapur menyiapkan', tone: 'neutral' };
     case 'READY':
-      return { text: row.fulfillmentType === 'PICKUP' ? 'Menunggu diambil' : 'Menunggu berangkat', tone: 'neutral' };
+      return { text: row.fulfillmentType === 'PICKUP' ? 'Menunggu dikirim ke outlet' : 'Menunggu berangkat', tone: 'neutral' };
+    case 'AT_OUTLET':
+      return { text: 'Menunggu diambil', tone: 'neutral' };
     case 'OUT_FOR_DELIVERY':
       return { text: `Berangkat ${formatTime(row.dayUpdatedAt)}`, tone: 'neutral' };
     case 'DELIVERED':
@@ -160,7 +164,7 @@ export function formatShortDateTime(iso: string): string {
 /** Status hari yang drivernya masih boleh diatur (belum berangkat). */
 const DRIVER_EDITABLE: OrderDayStatusCode[] = ['SCHEDULED', 'CONFIRMED', 'PREPARING', 'READY'];
 /** Status hari yang boleh dibatalkan admin (force majeure). */
-const ADMIN_CANCELLABLE: OrderDayStatusCode[] = ['CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'];
+const ADMIN_CANCELLABLE: OrderDayStatusCode[] = ['CONFIRMED', 'PREPARING', 'READY', 'AT_OUTLET', 'OUT_FOR_DELIVERY'];
 
 export interface BulkTargets {
   /** Per status tujuan: hari yang bisa dimajukan ke status itu. */

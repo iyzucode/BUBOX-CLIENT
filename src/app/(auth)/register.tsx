@@ -20,6 +20,8 @@ import { AlertBanner } from '@/components/auth/AlertBanner';
 import { useGoogleSignIn } from '@/features/auth/useGoogleSignIn';
 import { useThemeContext } from '@/context/ThemeContext';
 import { useRegister } from '@/features/auth/useRegister';
+import { loginDestination } from '@/features/auth/loginRedirect';
+import { useAuthStore } from '@/store/useAuthStore';
 import { ApiErrorResponse } from '@/types/auth';
 
 const babyHeroImage = require('@/assets/images/login-hero.jpg');
@@ -41,7 +43,7 @@ export default function RegisterScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const google = useGoogleSignIn({
-    onSuccess: () => router.replace('/'),
+    onSuccess: () => router.replace(loginDestination(undefined, useAuthStore.getState().user?.roles)),
     onError: (message) => setErrorMessage(message),
   });
 

@@ -59,6 +59,18 @@ export const useSetOutletActive = () => {
   });
 };
 
+/** Tugaskan / lepas penjual outlet; role Outlet ikut diberikan / dicabut server. */
+export const useSetOutletStaff = () => {
+  const queryClient = useQueryClient();
+  return useMutation<Outlet, ApiError, { id: string; userId: string; assign: boolean }>({
+    mutationFn: async ({ id, userId, assign }) =>
+      assign
+        ? (await api.put<Outlet>('/Outlet/AddStaff', undefined, { params: { id, userId } })).data
+        : (await api.delete<Outlet>('/Outlet/RemoveStaff', { params: { id, userId } })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: OUTLET_QUERY_KEYS.all }),
+  });
+};
+
 export const useDeleteOutlet = () => {
   const queryClient = useQueryClient();
   return useMutation<unknown, ApiError, string>({

@@ -6,7 +6,7 @@ export type BoardView = 'days' | 'orders';
 export type DateBasis = 'DELIVERY' | 'CREATED';
 
 export type DayTab =
-  | 'ALL' | 'AWAITING_PAYMENT' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DONE' | 'CANCELLED' | 'ATTENTION';
+  | 'ALL' | 'AWAITING_PAYMENT' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'AT_OUTLET' | 'OUT_FOR_DELIVERY' | 'DONE' | 'CANCELLED' | 'ATTENTION';
 export type OrderTab = 'ALL' | 'AWAITING_PAYMENT' | 'CONFIRMED' | 'PAID' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'ATTENTION';
 
 /** Parameter GET /OrderAdmin/SearchDays & SearchOrders. Daftar multi-nilai dipisah koma; "NONE" = belum ada. */

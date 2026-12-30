@@ -12,6 +12,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AddressMapSection } from '@/components/address/AddressMapSection';
+import { OutletStaffCard } from '@/components/staff/OutletStaffCard';
 import { ThemedText } from '@/components/themed-text';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { TimePickerField } from '@/components/ui/TimePickerField';
@@ -324,6 +325,12 @@ const OutletForm: React.FC<{ outlet?: Outlet }> = ({ outlet }) => {
           <Switch value={isActive} onValueChange={setIsActive} trackColor={{ true: theme.primary, false: theme.border }} />
         </View>
       </View>
+
+      {outlet ? (
+        <OutletStaffCard outlet={outlet} />
+      ) : (
+        <ThemedText style={[styles.tiny, muted]}>Simpan outlet dulu, lalu buka lagi untuk memilih penjualnya.</ThemedText>
+      )}
 
       <Pressable
         onPress={handleSave}

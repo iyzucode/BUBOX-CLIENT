@@ -18,6 +18,8 @@ import {
   formatDateTime,
   formatLongDate,
   formatLongDateTime,
+  formatShortDate,
+  toneColors,
 } from '@/features/order/orderStatus';
 import { saveOrderReceipt } from '@/features/order/orderReceipt';
 import { useOrderDetail } from '@/features/order/useOrders';
@@ -266,6 +268,7 @@ export default function OrderDetailScreen() {
     const timeline = buildTimeline(order);
     const isDelivery = order.fulfillmentType === 'DELIVERY';
     const placeName = isDelivery ? order.zoneName : order.outlet?.name;
+    const readyDates = order.days.filter((d) => d.statusCode === 'AT_OUTLET').map((d) => formatShortDate(d.deliveryDate));
 
     return (
       <>
@@ -296,6 +299,11 @@ export default function OrderDetailScreen() {
             <ThemedText style={[styles.placeName, { color: theme.text }]} numberOfLines={2}>
               {placeName ? (isDelivery ? `ZONA ${placeName.toUpperCase()}` : placeName) : '-'}
             </ThemedText>
+            {readyDates.length > 0 ? (
+              <ThemedText style={[styles.small, { color: toneColors('success', isDark).text }]}>
+                Pesanan {readyDates.join(' dan ')} sudah siap diambil
+              </ThemedText>
+            ) : null}
           </View>
         </View>
 

@@ -12,14 +12,12 @@ import { CUSTOMER_MAX_WIDTH } from '@/hooks/use-customer-layout';
 import { useDesktopViewport } from '@/hooks/use-desktop-viewport';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { hasAdminAccess, isAdminPath } from '@/features/auth/adminAccess';
-import { useDriverAreaRedirect } from '@/features/auth/useDriverAreaRedirect';
 import { useSessionExpiryRedirect } from '@/features/auth/useSessionExpiryRedirect';
 import { useAuthStore } from '@/store/useAuthStore';
 
 
 function RootLayoutContent() {
   useSessionExpiryRedirect();
-  useDriverAreaRedirect();
   const { theme, isDark } = useThemeContext();
   const { width } = useWindowDimensions();
   const pathname = usePathname();
@@ -84,6 +82,8 @@ function RootLayoutContent() {
             <Stack.Screen name="order-detail" />
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="oauth-redirect" />
+            <Stack.Screen name="driver" />
+            <Stack.Screen name="outlet" />
             <Stack.Screen name="admin" />
             <Stack.Screen name="+not-found" />
           </Stack>

@@ -1,4 +1,4 @@
-import { canManageKnowledge, canViewProfit, canViewSalesReport, hasRole, isDriverOnly } from '@/features/auth/roles';
+import { canManageKnowledge, canViewProfit, canViewSalesReport, hasRole, isBackOffice } from '@/features/auth/roles';
 
 type Roles = string[] | undefined;
 
@@ -31,15 +31,14 @@ export function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
-/** Punya peran staf apa pun. Tanpa ini, seluruh /admin tampil sebagai halaman yang tidak ditemukan. */
+/** Punya peran kantor. Tanpa ini (termasuk driver & penjual outlet), seluruh /admin tampil sebagai halaman yang tidak ditemukan. */
 export function hasAdminAccess(roles: Roles): boolean {
-  return hasRole(roles, 'admin', 'super admin', 'owner', 'kitchen', 'driver');
+  return isBackOffice(roles);
 }
 
-/** Boleh membuka layar admin ini. Khusus driver: semua diizinkan karena dialihkan ke Papan Antar (useDriverAreaRedirect). */
+/** Boleh membuka layar admin ini. */
 export function canOpenAdminPath(pathname: string, roles: Roles): boolean {
   if (!hasAdminAccess(roles)) return false;
-  if (isDriverOnly(roles)) return true;
   const path = pathname.replace(/\/+$/, '');
   return SCREEN_ACCESS[path]?.(roles) ?? true;
 }

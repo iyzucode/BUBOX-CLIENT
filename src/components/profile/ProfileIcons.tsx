@@ -223,6 +223,34 @@ export const MenuIconHelp: React.FC<SvgIconProps> = ({ size = 20, color = '#1118
   return <ThemedText style={{ fontSize: size * 0.8 }}>🎧</ThemedText>;
 };
 
+// Menu petugas: layar kerja driver & outlet
+export const MenuIconDriver: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
+  if (Platform.OS === 'web') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2.5 6h11v10h-11z" fill={color} />
+        <path d="M13.5 9.5h4l4 3.5V16h-8z" />
+        <circle cx="7" cy="17.5" r="2" fill="#FFFFFF" />
+        <circle cx="17.5" cy="17.5" r="2" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  return <ThemedText style={{ fontSize: size * 0.8 }}>🛵</ThemedText>;
+};
+
+export const MenuIconOutlet: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
+  if (Platform.OS === 'web') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 4h16l1.5 5h-19z" fill={color} />
+        <path d="M4.5 9v11h15V9" />
+        <path d="M10 20v-6h4v6" />
+      </svg>
+    );
+  }
+  return <ThemedText style={{ fontSize: size * 0.8 }}>🏪</ThemedText>;
+};
+
 // 10. Menu: Laporkan Masalah (Info / Exclamation circle)
 export const MenuIconReport: React.FC<SvgIconProps> = ({ size = 20, color = '#111827' }) => {
   if (Platform.OS === 'web') {

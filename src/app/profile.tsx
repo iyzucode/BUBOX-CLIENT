@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset } from '@/constants/theme';
 import { useAuthStore } from '@/store/useAuthStore';
+import { isDriver, isOutletSeller } from '@/features/auth/roles';
 import { useCurrentUser } from '@/features/auth/useCurrentUser';
 import { useProfilePalette } from '@/components/profile/profilePalette';
 import { ProfileHeroHeader } from '@/components/profile/ProfileHeroHeader';
@@ -35,6 +36,8 @@ import {
   MenuIconReport,
   MenuIconAbout,
   MenuIconLanguage,
+  MenuIconDriver,
+  MenuIconOutlet,
 } from '@/components/profile/ProfileIcons';
 
 export default function ProfileScreen() {
@@ -47,6 +50,30 @@ export default function ProfileScreen() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   // Segarkan data user (mis. foto profil yang diganti dari perangkat lain).
   useCurrentUser();
+
+  // Menu petugas: hanya untuk driver & penjual outlet
+  const workMenuItems: ProfileMenuItemProps[] = [
+    ...(isDriver(user?.roles)
+      ? [
+          {
+            id: 'kiriman-saya',
+            label: 'Kiriman Saya',
+            icon: (color: string) => <MenuIconDriver size={20} color={color} />,
+            onPress: () => router.push('/driver'),
+          },
+        ]
+      : []),
+    ...(isOutletSeller(user?.roles)
+      ? [
+          {
+            id: 'pesanan-outlet',
+            label: 'Pesanan Outlet',
+            icon: (color: string) => <MenuIconOutlet size={20} color={color} />,
+            onPress: () => router.push('/outlet'),
+          },
+        ]
+      : []),
+  ];
 
   // Menu Group 1: Akun & Tema
   const accountMenuItems: ProfileMenuItemProps[] = [
@@ -148,6 +175,7 @@ export default function ProfileScreen() {
           <ProfileOrderStatusBar />
 
           {/* Section: Group Menu 1 (Detail Profile, Kata Sandi, Alamat, Tema) */}
+          {workMenuItems.length > 0 ? <ProfileMenuGroup items={workMenuItems} /> : null}
           <ProfileMenuGroup items={accountMenuItems} />
 
           {/* Section: Group Menu 2 (Pengetahuan, Bantuan, Laporkan Masalah, Tentang Luanna, Bahasa) */}

@@ -1,4 +1,4 @@
-/** Peran yang boleh melihat seluruh area admin; harus sama dengan OrderActor.IsDriverOnly di server. */
+/** Peran kantor: pemilik area /admin. Driver dan penjual outlet punya layar sendiri (/driver, /outlet). */
 const BACK_OFFICE_ROLES = ['admin', 'super admin', 'owner', 'kitchen'];
 
 export function hasRole(roles: string[] | undefined, ...names: string[]): boolean {
@@ -15,9 +15,23 @@ export function canViewProfit(roles: string[] | undefined): boolean {
   return hasRole(roles, 'super admin', 'owner');
 }
 
-/** Hanya driver (tanpa peran kantor lain): di area admin cukup membuka Papan Antar miliknya. */
-export function isDriverOnly(roles: string[] | undefined): boolean {
-  return hasRole(roles, 'driver') && !hasRole(roles, ...BACK_OFFICE_ROLES);
+export function isBackOffice(roles: string[] | undefined): boolean {
+  return hasRole(roles, ...BACK_OFFICE_ROLES);
+}
+
+export function isDriver(roles: string[] | undefined): boolean {
+  return hasRole(roles, 'driver');
+}
+
+/** Penjual outlet; outlet yang dijaga ditentukan admin dan dicek server. */
+export function isOutletSeller(roles: string[] | undefined): boolean {
+  return hasRole(roles, 'outlet');
+}
+
+/** Layar kerja petugas lapangan, dibuka otomatis setelah login. Null = pelanggan atau orang kantor. */
+export function fieldStaffHome(roles: string[] | undefined): '/driver' | '/outlet' | null {
+  if (isBackOffice(roles)) return null;
+  return isDriver(roles) ? '/driver' : isOutletSeller(roles) ? '/outlet' : null;
 }
 
 /** Materi Pengetahuan diatur Admin & Super Admin (sama dengan KnowledgeController). */

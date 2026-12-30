@@ -20,7 +20,8 @@ import { AlertBanner } from '@/components/auth/AlertBanner';
 import { useGoogleSignIn } from '@/features/auth/useGoogleSignIn';
 import { useThemeContext } from '@/context/ThemeContext';
 import { useLogin } from '@/features/auth/useLogin';
-import { resolveLoginRedirect } from '@/features/auth/loginRedirect';
+import { loginDestination } from '@/features/auth/loginRedirect';
+import { useAuthStore } from '@/store/useAuthStore';
 import { ApiErrorResponse } from '@/types/auth';
 
 const babyHeroImage = require('@/assets/images/login-hero.jpg');
@@ -40,10 +41,10 @@ export default function LoginScreen() {
 
   // Kembali ke halaman yang tadi ingin dibuka (mis. Pesan / Keranjang di Beranda).
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
-  const afterLogin = resolveLoginRedirect(redirect);
+  const openAfterLogin = () => router.replace(loginDestination(redirect, useAuthStore.getState().user?.roles));
 
   const google = useGoogleSignIn({
-    onSuccess: () => router.replace(afterLogin),
+    onSuccess: openAfterLogin,
     onError: (message) => setErrorMessage(message),
   });
 
@@ -61,9 +62,7 @@ export default function LoginScreen() {
     loginMutation.mutate(
       { email: email.trim(), password },
       {
-        onSuccess: () => {
-          router.replace(afterLogin);
-        },
+        onSuccess: openAfterLogin,
         onError: (err) => {
           const apiError = (err as any)?.response?.data as ApiErrorResponse | undefined;
           if (apiError?.errorCode === 'EMAIL_NOT_VERIFIED') {

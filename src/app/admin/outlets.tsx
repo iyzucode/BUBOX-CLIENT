@@ -117,6 +117,7 @@ const OutletRow: React.FC<{ outlet: Outlet }> = ({ outlet }) => {
         {outlet.whatsappNumber ? badge(`WA ${outlet.whatsappNumber}`) : null}
         {badge(outlet.latitude != null ? '📍 Titik peta' : 'Tanpa titik peta')}
         {badge(`${outlet.orderCount ?? 0} pesanan`)}
+        {badge(outlet.staff?.length ? `Penjual: ${outlet.staff.map((s) => s.fullName).join(', ')}` : 'Belum ada penjual')}
       </View>
     </Pressable>
   );

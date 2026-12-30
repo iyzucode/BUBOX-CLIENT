@@ -25,6 +25,7 @@ export const DAY_STATUS_META: Record<OrderDayStatusCode, StatusMeta> = {
   CONFIRMED: { label: 'Terkonfirmasi', icon: '✓', tone: 'info' },
   PREPARING: { label: 'Dimasak', icon: '🍳', tone: 'warning' },
   READY: { label: 'Siap', icon: '📦', tone: 'info' },
+  AT_OUTLET: { label: 'Di Outlet', icon: '🏪', tone: 'info' },
   OUT_FOR_DELIVERY: { label: 'Diantar', icon: '🛵', tone: 'warning' },
   DELIVERED: { label: 'Terkirim', icon: '✓', tone: 'success' },
   PICKED_UP: { label: 'Diambil', icon: '✓', tone: 'success' },
@@ -65,7 +66,9 @@ export function nextDayStatus(
     case 'PREPARING':
       return 'READY';
     case 'READY':
-      return fulfillmentType === 'DELIVERY' ? 'OUT_FOR_DELIVERY' : 'PICKED_UP';
+      return fulfillmentType === 'DELIVERY' ? 'OUT_FOR_DELIVERY' : 'AT_OUTLET';
+    case 'AT_OUTLET':
+      return 'PICKED_UP';
     case 'OUT_FOR_DELIVERY':
       return 'DELIVERED';
     default:
@@ -77,6 +80,7 @@ export const ADMIN_CANCELLABLE_DAY_STATUSES: OrderDayStatusCode[] = [
   'CONFIRMED',
   'PREPARING',
   'READY',
+  'AT_OUTLET',
   'OUT_FOR_DELIVERY',
 ];
 

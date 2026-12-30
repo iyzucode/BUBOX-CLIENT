@@ -19,6 +19,15 @@ export interface Outlet {
   isActive: boolean;
   /** Hanya untuk admin: jumlah pesanan yang memakai outlet ini. */
   orderCount?: number | null;
+  /** Hanya untuk admin: penjual yang menjaga outlet ini. */
+  staff?: OutletStaff[] | null;
+}
+
+export interface OutletStaff {
+  userId: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string | null;
 }
 
 export interface AvailableOutlets {

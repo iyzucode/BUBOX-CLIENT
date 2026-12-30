@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-
 import { ThemedText } from '@/components/themed-text';
 import { StatusBadge } from '@/components/order/StatusBadge';
 import { PickerItem, SelectModalPicker } from '@/components/ui/SelectModalPicker';
-import { hasRole, isDriverOnly } from '@/features/auth/roles';
+import { hasRole } from '@/features/auth/roles';
 import { useDrivers, useSetDayDriver } from '@/features/delivery/useDelivery';
 import { DAY_STATUS_META, cashReceivedConfirm, formatRupiah, nextDayStatus, toneColors } from '@/features/order/orderStatus';
 import { useDailyDeliveries, useUpdateDayStatus } from '@/features/order/useOrders';
@@ -43,7 +43,6 @@ interface Props {
 /**
  * Kiriman harian dikelompokkan per driver. "Belum ada driver" selalu di atas supaya tidak terlewat.
  * Admin bisa memindahkan satu/lebih kiriman ke driver lain (manual menang atas zona) sampai kiriman berangkat.
- * Driver hanya menerima kirimannya sendiri dari server.
  */
 export const DeliveryBoard: React.FC<Props> = ({ date }) => {
   const theme = useTheme();
@@ -51,7 +50,6 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
   const user = useAuthStore((s) => s.user);
   const canAssign = hasRole(user?.roles, 'admin', 'super admin');
   const isDriver = hasRole(user?.roles, 'driver');
-  const driverOnly = isDriverOnly(user?.roles);
 
   const deliveries = useDailyDeliveries(date);
   const drivers = useDrivers(canAssign);
@@ -177,16 +175,12 @@ export const DeliveryBoard: React.FC<Props> = ({ date }) => {
         <View style={styles.rowBetween}>
           <ThemedText style={[styles.sectionTitle, strong]}>🛵 Kiriman</ThemedText>
           <ThemedText style={[styles.small, muted]}>
-            {total} kiriman{driverOnly ? '' : ` · ${driverCount} driver`}
+            {total} kiriman · {driverCount} driver
           </ThemedText>
         </View>
         {unassignedCount > 0 ? (
           <ThemedText style={[styles.small, styles.bold, { color: theme.warning }]}>
             ⚠ {unassignedCount} kiriman belum punya driver. Pilih driver atau pasang driver di zonanya.
-          </ThemedText>
-        ) : driverOnly ? (
-          <ThemedText style={[styles.small, muted]}>
-            {total > 0 ? 'Hanya kiriman yang ditugaskan kepada Anda.' : 'Belum ada kiriman untuk Anda di tanggal ini.'}
           </ThemedText>
         ) : total > 0 ? (
           <ThemedText style={[styles.small, { color: theme.success }]}>✓ Semua kiriman sudah punya driver.</ThemedText>

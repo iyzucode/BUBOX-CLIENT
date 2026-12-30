@@ -25,6 +25,8 @@ export type OrderDayStatusCode =
   | 'CONFIRMED'
   | 'PREPARING'
   | 'READY'
+  /** Ambil Sendiri: sudah diterima penjual di outlet, siap diambil. */
+  | 'AT_OUTLET'
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
   | 'PICKED_UP'
@@ -263,11 +265,23 @@ export interface DailyOrderDay {
   outlet?: OutletSnapshot | null;
   /** COD yang belum dibayar: nominal yang harus ditagih. */
   cashDue?: number | null;
+  /** COD yang uangnya sudah diterima petugas. */
+  cashReceived?: number | null;
+  /** Ambil Sendiri saja: nomor HP akun pelanggan. */
+  customerPhone?: string | null;
+  statusChangedAt?: string | null;
 }
 
 export interface DailyDeliveries {
   date: string;
   deliveries: DailyOrderDay[];
+}
+
+/** Pesanan Ambil Sendiri satu tanggal di outlet yang dijaga penjual yang sedang masuk. */
+export interface OutletPickups {
+  date: string;
+  outlets: { id: string; name: string; pickupHours: string | null }[];
+  pickups: DailyOrderDay[];
 }
 
 export interface ProductionMenuSummary {
